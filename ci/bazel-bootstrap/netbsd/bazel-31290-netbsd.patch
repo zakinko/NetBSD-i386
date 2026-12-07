@@ -423,3 +423,14 @@
      "jni_md_header-openbsd",
      "jni_md_header-windows",
      "platformclasspath",
+--- a/src/main/java/com/google/devtools/build/lib/shell/JavaSubprocessFactory.java
++++ b/src/main/java/com/google/devtools/build/lib/shell/JavaSubprocessFactory.java
+@@ -148,7 +148,7 @@
+   // doesn't.
+   private static final ExecutorService FORK_EXECUTOR =
+       switch (OS.getCurrent()) {
+-        case LINUX, FREEBSD, OPENBSD, UNKNOWN ->
++        case LINUX, FREEBSD, OPENBSD, NETBSD, UNKNOWN ->
+             Executors.newSingleThreadExecutor(FORK_THREAD_FACTORY);
+         case DARWIN -> Executors.newCachedThreadPool(FORK_THREAD_FACTORY);
+         // Windows uses WindowsSubprocessFactory instead.
