@@ -18,7 +18,7 @@
          target_arch=""" + select({
 --- a/src/BUILD
 +++ b/src/BUILD
-@@ -27,6 +27,7 @@
+@@ -29,6 +29,7 @@
          "//src/conditions:freebsd": ["md5_darwin_freebsd.sh"],
          "//src/conditions:openbsd": ["md5_openbsd.sh"],
          "//src/conditions:netbsd": ["md5_netbsd.sh"],
@@ -28,19 +28,19 @@
  )
 --- a/src/conditions/BUILD
 +++ b/src/conditions/BUILD
-@@ -171,6 +171,12 @@
+@@ -154,6 +154,12 @@
+ )
+ 
  config_setting(
-     name = "netbsd",
-     constraint_values = ["@platforms//os:netbsd"],
++    name = "dragonfly",
++    constraint_values = ["@platforms//os:dragonfly"],
 +    visibility = ["//visibility:public"],
 +)
 +
 +config_setting(
-+    name = "dragonfly",
-+    constraint_values = ["@platforms//os:dragonfly"],
+     name = "windows",
+     constraint_values = ["@platforms//os:windows"],
      visibility = ["//visibility:public"],
- )
- 
 --- a/src/main/cpp/BUILD
 +++ b/src/main/cpp/BUILD
 @@ -28,6 +28,10 @@
@@ -54,8 +54,8 @@
              "blaze_util_bsd.cc",
              "blaze_util_posix.cc",
          ],
-@@ -72,6 +76,8 @@
-             "-lws2_32",
+@@ -74,6 +78,8 @@
+             "-lrt",
          ],
          "//src/conditions:netbsd": [
 +        ],
@@ -63,7 +63,7 @@
          ],
          "//conditions:default": [
              "-lrt",
-@@ -150,6 +156,8 @@
+@@ -184,6 +190,8 @@
          ],
          "//src/conditions:netbsd": [
          ],
@@ -105,7 +105,7 @@
    // running process to find a path to its own executable, so we try to figure
 --- a/src/main/cpp/option_processor.cc
 +++ b/src/main/cpp/option_processor.cc
-@@ -507,6 +507,8 @@
+@@ -498,6 +498,8 @@
    platform_config = "freebsd";
  #elif defined(__NetBSD__)
    platform_config = "netbsd";
@@ -151,7 +151,7 @@
  
 --- a/src/main/java/com/google/devtools/build/lib/bazel/rules/BazelRuleClassProvider.java
 +++ b/src/main/java/com/google/devtools/build/lib/bazel/rules/BazelRuleClassProvider.java
-@@ -98,6 +98,7 @@
+@@ -101,6 +101,7 @@
            .put(OS.FREEBSD, PathFragment.create("/usr/local/bin/bash"))
            .put(OS.OPENBSD, PathFragment.create("/usr/local/bin/bash"))
            .put(OS.NETBSD, PathFragment.create("/usr/pkg/bin/bash"))
@@ -159,7 +159,7 @@
            .put(OS.LINUX, PathFragment.create("/bin/bash"))
            .put(OS.DARWIN, PathFragment.create("/bin/bash"))
            .put(OS.UNKNOWN, FALLBACK_SHELL)
-@@ -367,7 +368,7 @@
+@@ -354,7 +355,7 @@
      // up in /usr/local/bin, so we need to include that in the default PATH. On
      // other Unix platforms we want to exclude /usr/local/bin which commonly
      // holds user installed tools making things less hermetic.
@@ -177,8 +177,8 @@
 -        case LINUX, FREEBSD, OPENBSD, NETBSD, UNKNOWN -> {
 +        case LINUX, FREEBSD, OPENBSD, NETBSD, DRAGONFLY, UNKNOWN -> {
            loadLibrary("main/native/libunix_jni.so");
+           loadLibrary("main/native/librust_ffi.so");
          }
-         case DARWIN -> {
 --- a/src/main/java/com/google/devtools/build/lib/runtime/ConfigExpander.java
 +++ b/src/main/java/com/google/devtools/build/lib/runtime/ConfigExpander.java
 @@ -56,6 +56,8 @@
@@ -202,7 +202,7 @@
    UNKNOWN("unknown", "", false);
 --- a/src/main/native/BUILD
 +++ b/src/main/native/BUILD
-@@ -9,6 +9,7 @@
+@@ -12,6 +12,7 @@
          "//src/conditions:freebsd": "@rules_java//toolchains:jni_md_header-freebsd",
          "//src/conditions:openbsd": "@rules_java//toolchains:jni_md_header-openbsd",
          "//src/conditions:netbsd": "@rules_java//toolchains:jni_md_header-netbsd",
@@ -210,7 +210,7 @@
          "//src/conditions:windows": "@rules_java//toolchains:jni_md_header-windows",
          "//conditions:default": "@rules_java//toolchains:jni_md_header-linux",
      }),
-@@ -45,6 +46,7 @@
+@@ -47,6 +48,7 @@
          "//src/conditions:freebsd": ["unix_jni_bsd.cc"],
          "//src/conditions:openbsd": ["unix_jni_bsd.cc"],
          "//src/conditions:netbsd": ["unix_jni_bsd.cc"],
@@ -238,7 +238,7 @@
  #elif defined(__NetBSD__)
  // NetBSD has both extattr(2), including the _link variants, and
  // sysctlbyname(3); neither is enabled here yet, as the extattr path has
-@@ -89,7 +99,7 @@
+@@ -88,7 +98,7 @@
  
  ssize_t portable_lgetxattr(const char *path, const char *name, void *value,
                             size_t size, bool *attr_not_found) {
@@ -249,7 +249,7 @@
    *attr_not_found =
 --- a/src/main/tools/BUILD
 +++ b/src/main/tools/BUILD
-@@ -79,6 +79,7 @@
+@@ -101,6 +101,7 @@
          "//src/conditions:freebsd": ["dummy-sandbox.c"],
          "//src/conditions:openbsd": ["dummy-sandbox.c"],
          "//src/conditions:netbsd": ["dummy-sandbox.c"],
@@ -257,7 +257,7 @@
          "//src/conditions:windows": ["dummy-sandbox.c"],
          "//conditions:default": [
              "linux-sandbox.cc",
-@@ -94,6 +95,7 @@
+@@ -116,6 +117,7 @@
          "//src/conditions:freebsd": [],
          "//src/conditions:openbsd": [],
          "//src/conditions:netbsd": [],
@@ -265,7 +265,7 @@
          "//src/conditions:windows": [],
          "//conditions:default": [
              "-lm",
-@@ -105,6 +107,7 @@
+@@ -127,6 +129,7 @@
          "//src/conditions:freebsd": [],
          "//src/conditions:openbsd": [],
          "//src/conditions:netbsd": [],
@@ -328,7 +328,7 @@
  // Hopefully OSX and Windows will keep running solely on little endian CPUs, so:
 --- a/tools/jdk/BUILD.tools
 +++ b/tools/jdk/BUILD.tools
-@@ -102,6 +102,7 @@
+@@ -124,6 +124,7 @@
      "jni_md_header-darwin",
      "jni_md_header-freebsd",
      "jni_md_header-linux",

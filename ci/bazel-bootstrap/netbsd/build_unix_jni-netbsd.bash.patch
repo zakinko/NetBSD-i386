@@ -1,0 +1,13 @@
+--- a/scripts/bootstrap/build_unix_jni.sh
++++ b/scripts/bootstrap/build_unix_jni.sh
+@@ -53,6 +53,10 @@
+   SOURCES+=(src/main/native/unix_jni_bsd.cc)
+   FLAGS+=("-I${JAVA_HOME}/include/freebsd")
+   ;;
++netbsd)
++  SOURCES+=(src/main/native/unix_jni_bsd.cc)
++  FLAGS+=("-I${JAVA_HOME}/include/netbsd")
++  ;;
+ esac
+ 
+ c++ "${FLAGS[@]}" "${SOURCES[@]}" -o "$OUT"

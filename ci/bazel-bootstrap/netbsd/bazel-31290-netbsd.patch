@@ -1,8 +1,6 @@
-diff --git a/scripts/packages/BUILD b/scripts/packages/BUILD
-index 059e3fd68a..a6b9251841 100644
 --- a/scripts/packages/BUILD
 +++ b/scripts/packages/BUILD
-@@ -38,6 +38,7 @@ filegroup(
+@@ -38,6 +38,7 @@
          ],
          "//src/conditions:freebsd": [],
          "//src/conditions:openbsd": [],
@@ -10,7 +8,7 @@ index 059e3fd68a..a6b9251841 100644
          "//src/conditions:darwin": [
              ":generate-package-info",
              ":with-jdk/install.sh",
-@@ -105,6 +106,7 @@ genrule(
+@@ -105,6 +106,7 @@
          "//src/conditions:darwin": "\"darwin\"",
          "//src/conditions:freebsd": "\"freebsd\"",
          "//src/conditions:openbsd": "\"openbsd\"",
@@ -18,11 +16,9 @@ index 059e3fd68a..a6b9251841 100644
          "//conditions:default": "\"linux\"",
      }) + """
          target_arch=""" + select({
-diff --git a/src/BUILD b/src/BUILD
-index 53e66e2275..0020f10bbb 100644
 --- a/src/BUILD
 +++ b/src/BUILD
-@@ -28,6 +28,7 @@ sh_binary(
+@@ -28,6 +28,7 @@
          "//src/conditions:darwin": ["md5_darwin_freebsd.sh"],
          "//src/conditions:freebsd": ["md5_darwin_freebsd.sh"],
          "//src/conditions:openbsd": ["md5_openbsd.sh"],
@@ -30,48 +26,44 @@ index 53e66e2275..0020f10bbb 100644
          "//conditions:default": ["md5_default.sh"],
      }),
  )
-diff --git a/src/conditions/BUILD b/src/conditions/BUILD
-index d6ad03debd..ab4cd9699f 100644
 --- a/src/conditions/BUILD
 +++ b/src/conditions/BUILD
-@@ -147,6 +147,12 @@ config_setting(
-     visibility = ["//visibility:public"],
+@@ -148,6 +148,12 @@
  )
  
-+config_setting(
+ config_setting(
 +    name = "netbsd",
 +    constraint_values = ["@platforms//os:netbsd"],
 +    visibility = ["//visibility:public"],
 +)
 +
- config_setting(
++config_setting(
      name = "windows",
      constraint_values = ["@platforms//os:windows"],
-diff --git a/src/main/cpp/BUILD b/src/main/cpp/BUILD
-index 386e329259..54b957bc9e 100644
+     visibility = ["//visibility:public"],
 --- a/src/main/cpp/BUILD
 +++ b/src/main/cpp/BUILD
-@@ -27,6 +27,10 @@ cc_library(
-             "blaze_util_bsd.cc",
+@@ -24,6 +24,10 @@
              "blaze_util_posix.cc",
          ],
-+        "//src/conditions:netbsd": [
+         "//src/conditions:openbsd": [
 +            "blaze_util_bsd.cc",
 +            "blaze_util_posix.cc",
 +        ],
-         "//src/conditions:windows": [
-             "blaze_util_windows.cc",
++        "//src/conditions:netbsd": [
+             "blaze_util_bsd.cc",
+             "blaze_util_posix.cc",
          ],
-@@ -77,6 +81,8 @@ cc_library(
+@@ -68,6 +72,8 @@
+             "-ldl",
              "-lpthread",
              "-lrt",
-         ],
-+        "//src/conditions:netbsd": [
 +        ],
++        "//src/conditions:netbsd": [
+         ],
          "//conditions:default": [
              "-lrt",
-         ],
-@@ -184,6 +190,8 @@ cc_binary(
+@@ -176,6 +182,8 @@
          ],
          "//src/conditions:openbsd": [
          ],
@@ -80,8 +72,6 @@ index 386e329259..54b957bc9e 100644
          "//src/conditions:windows": [
          ],
          "//conditions:default": [
-diff --git a/src/main/cpp/blaze_util_bsd.cc b/src/main/cpp/blaze_util_bsd.cc
-index 3a2e7049ee..a2010a0f17 100644
 --- a/src/main/cpp/blaze_util_bsd.cc
 +++ b/src/main/cpp/blaze_util_bsd.cc
 @@ -17,6 +17,8 @@
@@ -93,7 +83,7 @@ index 3a2e7049ee..a2010a0f17 100644
  #else
  # error This BSD is not supported
  #endif
-@@ -84,8 +86,15 @@ string GetCacheDir() {
+@@ -84,8 +86,15 @@
  }
  
  void WarnFilesystemType(const blaze_util::Path &output_base) {
@@ -109,7 +99,7 @@ index 3a2e7049ee..a2010a0f17 100644
      BAZEL_LOG(WARNING) << "couldn't get file system type information for '"
                         << output_base.AsPrintablePath()
                         << "': " << strerror(errno);
-@@ -130,7 +139,7 @@ string GetSelfPath(const char* argv0) {
+@@ -130,7 +139,7 @@
          << "getexecpath failed: " << GetLastErrorString();
    }
    return string(buffer);
@@ -118,11 +108,9 @@ index 3a2e7049ee..a2010a0f17 100644
    // Before getexecpath(3) was added in OpenBSD 8.0, there was no way for a
    // running process to find a path to its own executable, so we try to figure
    // out a path by inspecting argv[0]. In theory this is inadequate, since the
-diff --git a/src/main/cpp/option_processor.cc b/src/main/cpp/option_processor.cc
-index c181373f29..5b8db4a6c0 100644
 --- a/src/main/cpp/option_processor.cc
 +++ b/src/main/cpp/option_processor.cc
-@@ -500,6 +500,8 @@ blaze_exit_code::ExitCode OptionProcessor::ParseStartupOptions(
+@@ -496,6 +496,8 @@
    platform_config = "windows";
  #elif defined(__FreeBSD__)
    platform_config = "freebsd";
@@ -131,8 +119,6 @@ index c181373f29..5b8db4a6c0 100644
  #elif defined(__OpenBSD__)
    platform_config = "openbsd";
  #endif
-diff --git a/src/main/cpp/util/md5.h b/src/main/cpp/util/md5.h
-index 269c1f5668..74e1947d69 100644
 --- a/src/main/cpp/util/md5.h
 +++ b/src/main/cpp/util/md5.h
 @@ -26,7 +26,7 @@
@@ -144,11 +130,9 @@ index 269c1f5668..74e1947d69 100644
  #include <sys/endian.h>
  #elif defined(__APPLE__) || defined(_WIN32)
  // Hopefully OSX and Windows will keep running solely on little endian CPUs, so:
-diff --git a/src/main/java/com/google/devtools/build/lib/analysis/config/AutoCpuConverter.java b/src/main/java/com/google/devtools/build/lib/analysis/config/AutoCpuConverter.java
-index 3cef313834..9d29a1759d 100644
 --- a/src/main/java/com/google/devtools/build/lib/analysis/config/AutoCpuConverter.java
 +++ b/src/main/java/com/google/devtools/build/lib/analysis/config/AutoCpuConverter.java
-@@ -40,6 +40,7 @@ public class AutoCpuConverter extends Converter.Contextless<String> {
+@@ -40,6 +40,7 @@
              };
          case FREEBSD -> "freebsd";
          case OPENBSD -> "openbsd";
@@ -156,26 +140,22 @@ index 3cef313834..9d29a1759d 100644
          case WINDOWS ->
              switch (CPU.getCurrent()) {
                case X86_64 -> "x64_windows";
-diff --git a/src/main/java/com/google/devtools/build/lib/analysis/constraints/ConstraintConstants.java b/src/main/java/com/google/devtools/build/lib/analysis/constraints/ConstraintConstants.java
-index 3b27e06463..dc50d0de8d 100644
 --- a/src/main/java/com/google/devtools/build/lib/analysis/constraints/ConstraintConstants.java
 +++ b/src/main/java/com/google/devtools/build/lib/analysis/constraints/ConstraintConstants.java
-@@ -63,6 +63,10 @@ public final class ConstraintConstants {
-               OS_CONSTRAINT_SETTING,
-               Label.parseCanonicalUnchecked("@platforms//os:openbsd")),
+@@ -65,6 +65,10 @@
            OS.OPENBSD,
-+          ConstraintValueInfo.create(
-+              OS_CONSTRAINT_SETTING,
-+              Label.parseCanonicalUnchecked("@platforms//os:netbsd")),
-+          OS.NETBSD,
            ConstraintValueInfo.create(
                OS_CONSTRAINT_SETTING,
++              Label.parseCanonicalUnchecked("@platforms//os:netbsd")),
++          OS.NETBSD,
++          ConstraintValueInfo.create(
++              OS_CONSTRAINT_SETTING,
                Label.parseCanonicalUnchecked("@platforms//os:none")),
-diff --git a/src/main/java/com/google/devtools/build/lib/bazel/rules/BazelRuleClassProvider.java b/src/main/java/com/google/devtools/build/lib/bazel/rules/BazelRuleClassProvider.java
-index ca76503a0b..23d74379b9 100644
+           OS.UNKNOWN);
+ 
 --- a/src/main/java/com/google/devtools/build/lib/bazel/rules/BazelRuleClassProvider.java
 +++ b/src/main/java/com/google/devtools/build/lib/bazel/rules/BazelRuleClassProvider.java
-@@ -97,6 +97,7 @@ public class BazelRuleClassProvider {
+@@ -100,6 +100,7 @@
            .put(OS.WINDOWS, PathFragment.create("C:/msys64/usr/bin/bash.exe"))
            .put(OS.FREEBSD, PathFragment.create("/usr/local/bin/bash"))
            .put(OS.OPENBSD, PathFragment.create("/usr/local/bin/bash"))
@@ -183,7 +163,7 @@ index ca76503a0b..23d74379b9 100644
            .put(OS.LINUX, PathFragment.create("/bin/bash"))
            .put(OS.DARWIN, PathFragment.create("/bin/bash"))
            .put(OS.UNKNOWN, FALLBACK_SHELL)
-@@ -358,7 +359,7 @@ public class BazelRuleClassProvider {
+@@ -353,7 +354,7 @@
      // up in /usr/local/bin, so we need to include that in the default PATH. On
      // other Unix platforms we want to exclude /usr/local/bin which commonly
      // holds user installed tools making things less hermetic.
@@ -192,24 +172,20 @@ index ca76503a0b..23d74379b9 100644
        return "/bin:/usr/bin:/sbin:/usr/sbin:/usr/local/bin";
      } else if (os != OS.WINDOWS) {
        return "/bin:/usr/bin:/sbin:/usr/sbin";
-diff --git a/src/main/java/com/google/devtools/build/lib/jni/JniLoader.java b/src/main/java/com/google/devtools/build/lib/jni/JniLoader.java
-index b095c97dcd..4769285919 100644
 --- a/src/main/java/com/google/devtools/build/lib/jni/JniLoader.java
 +++ b/src/main/java/com/google/devtools/build/lib/jni/JniLoader.java
-@@ -38,7 +38,7 @@ public final class JniLoader {
+@@ -38,7 +38,7 @@
      Throwable jniLoadError;
      try {
        switch (OS.getCurrent()) {
 -        case LINUX, FREEBSD, OPENBSD, UNKNOWN -> {
 +        case LINUX, FREEBSD, OPENBSD, NETBSD, UNKNOWN -> {
            loadLibrary("main/native/libunix_jni.so");
+           loadLibrary("main/native/librust_ffi.so");
          }
-         case DARWIN -> {
-diff --git a/src/main/java/com/google/devtools/build/lib/runtime/ConfigExpander.java b/src/main/java/com/google/devtools/build/lib/runtime/ConfigExpander.java
-index 685e2a9c36..97495535be 100644
 --- a/src/main/java/com/google/devtools/build/lib/runtime/ConfigExpander.java
 +++ b/src/main/java/com/google/devtools/build/lib/runtime/ConfigExpander.java
-@@ -54,6 +54,8 @@ final class ConfigExpander {
+@@ -54,6 +54,8 @@
          return "freebsd";
        case OPENBSD:
          return "openbsd";
@@ -218,11 +194,9 @@ index 685e2a9c36..97495535be 100644
        default:
          return OS.getCurrent().getCanonicalName();
      }
-diff --git a/src/main/java/com/google/devtools/build/lib/util/OS.java b/src/main/java/com/google/devtools/build/lib/util/OS.java
-index 68d31a1d8a..ccf84188a8 100644
 --- a/src/main/java/com/google/devtools/build/lib/util/OS.java
 +++ b/src/main/java/com/google/devtools/build/lib/util/OS.java
-@@ -20,6 +20,7 @@ public enum OS {
+@@ -20,6 +20,7 @@
    DARWIN("osx", "Mac OS X", true),
    FREEBSD("freebsd", "FreeBSD", true),
    OPENBSD("openbsd", "OpenBSD", true),
@@ -230,11 +204,9 @@ index 68d31a1d8a..ccf84188a8 100644
    LINUX("linux", "Linux", true),
    WINDOWS("windows", "Windows", false),
    UNKNOWN("unknown", "", false);
-diff --git a/src/main/native/BUILD b/src/main/native/BUILD
-index 89d5540d25..bc9a00350b 100644
 --- a/src/main/native/BUILD
 +++ b/src/main/native/BUILD
-@@ -8,6 +8,7 @@ copy_file(
+@@ -11,6 +11,7 @@
          "//src/conditions:darwin": "@rules_java//toolchains:jni_md_header-darwin",
          "//src/conditions:freebsd": "@rules_java//toolchains:jni_md_header-freebsd",
          "//src/conditions:openbsd": "@rules_java//toolchains:jni_md_header-openbsd",
@@ -242,7 +214,7 @@ index 89d5540d25..bc9a00350b 100644
          "//src/conditions:windows": "@rules_java//toolchains:jni_md_header-windows",
          "//conditions:default": "@rules_java//toolchains:jni_md_header-linux",
      }),
-@@ -43,6 +44,7 @@ filegroup(
+@@ -45,6 +46,7 @@
          ],
          "//src/conditions:freebsd": ["unix_jni_bsd.cc"],
          "//src/conditions:openbsd": ["unix_jni_bsd.cc"],
@@ -250,8 +222,6 @@ index 89d5540d25..bc9a00350b 100644
          "//conditions:default": ["unix_jni_linux.cc"],
      }),
  )
-diff --git a/src/main/native/unix_jni_bsd.cc b/src/main/native/unix_jni_bsd.cc
-index 1e37f23dae..6e8a2e1823 100644
 --- a/src/main/native/unix_jni_bsd.cc
 +++ b/src/main/native/unix_jni_bsd.cc
 @@ -15,6 +15,10 @@
@@ -265,11 +235,9 @@ index 1e37f23dae..6e8a2e1823 100644
  #elif defined(__OpenBSD__)
  // No sys/extattr.h or sysctlbyname on this platform.
  #else
-diff --git a/src/main/tools/BUILD b/src/main/tools/BUILD
-index 8fccc891f0..2f36fb6180 100644
 --- a/src/main/tools/BUILD
 +++ b/src/main/tools/BUILD
-@@ -49,6 +49,7 @@ cc_library(
+@@ -49,6 +49,7 @@
      srcs = ["process-tools.cc"] + select({
          "//src/conditions:darwin": ["process-tools-darwin.cc"],
          "//src/conditions:openbsd": ["process-tools-darwin.cc"],
@@ -277,7 +245,7 @@ index 8fccc891f0..2f36fb6180 100644
          "//conditions:default": ["process-tools-linux.cc"],
      }),
      hdrs = ["process-tools.h"],
-@@ -99,6 +100,7 @@ cc_binary(
+@@ -99,6 +100,7 @@
          "//src/conditions:darwin": ["dummy-sandbox.c"],
          "//src/conditions:freebsd": ["dummy-sandbox.c"],
          "//src/conditions:openbsd": ["dummy-sandbox.c"],
@@ -285,7 +253,7 @@ index 8fccc891f0..2f36fb6180 100644
          "//src/conditions:windows": ["dummy-sandbox.c"],
          "//conditions:default": [
              "linux-sandbox.cc",
-@@ -113,6 +115,7 @@ cc_binary(
+@@ -113,6 +115,7 @@
          "//src/conditions:darwin": [],
          "//src/conditions:freebsd": [],
          "//src/conditions:openbsd": [],
@@ -293,7 +261,7 @@ index 8fccc891f0..2f36fb6180 100644
          "//src/conditions:windows": [],
          "//conditions:default": [
              "-lm",
-@@ -123,6 +126,7 @@ cc_binary(
+@@ -123,6 +126,7 @@
          "//src/conditions:darwin": [],
          "//src/conditions:freebsd": [],
          "//src/conditions:openbsd": [],
@@ -301,8 +269,6 @@ index 8fccc891f0..2f36fb6180 100644
          "//src/conditions:windows": [],
          "//conditions:default": [
              ":logging",
-diff --git a/src/main/tools/process-tools-darwin.cc b/src/main/tools/process-tools-darwin.cc
-index f2421823f0..274f22dc51 100644
 --- a/src/main/tools/process-tools-darwin.cc
 +++ b/src/main/tools/process-tools-darwin.cc
 @@ -24,6 +24,12 @@
@@ -318,7 +284,7 @@ index f2421823f0..274f22dc51 100644
  namespace {
  
  int WaitForProcessToTerminate(uintptr_t ident) {
-@@ -72,7 +78,15 @@ int WaitForProcessToTerminate(pid_t pid) {
+@@ -72,7 +78,15 @@
  }
  
  int WaitForProcessGroupToTerminate(pid_t pgid) {
@@ -334,7 +300,7 @@ index f2421823f0..274f22dc51 100644
  
    for (;;) {
      // Query the list of processes in the group by using sysctl(3).
-@@ -84,11 +98,14 @@ int WaitForProcessGroupToTerminate(pid_t pgid) {
+@@ -84,11 +98,14 @@
      size_t nprocs = 0;
      do {
        size_t len;
@@ -351,7 +317,7 @@ index f2421823f0..274f22dc51 100644
          if (errno != ENOMEM) {
            DIE("Unexpected error code %d", errno);
          }
-@@ -105,7 +122,7 @@ int WaitForProcessGroupToTerminate(pid_t pgid) {
+@@ -105,7 +122,7 @@
      if (nprocs == 1) {
        // Found only one process, which must be the leader because we have
        // purposely expect it as a zombie with WaitForProcess.
@@ -360,11 +326,9 @@ index f2421823f0..274f22dc51 100644
        if (procs->p_pid != pgid) {
  #else
        if (procs->kp_proc.p_pid != pgid) {
-diff --git a/src/main/tools/process-wrapper-legacy.cc b/src/main/tools/process-wrapper-legacy.cc
-index 3562915b0e..59a70f8701 100644
 --- a/src/main/tools/process-wrapper-legacy.cc
 +++ b/src/main/tools/process-wrapper-legacy.cc
-@@ -129,7 +129,10 @@ void LegacyProcessWrapper::WaitForChild() {
+@@ -129,7 +129,10 @@
      status = WaitChild(child_pid, child_subreaper_enabled);
    }
  
@@ -376,9 +340,6 @@ index 3562915b0e..59a70f8701 100644
    if (child_subreaper_enabled) {
      // If we enabled the child subreaper feature (on Linux), now that we have
      // collected the status of the PID we were interested in, terminate the
-diff --git a/src/md5_netbsd.sh b/src/md5_netbsd.sh
-new file mode 100755
-index 0000000000..fc8ad1133f
 --- /dev/null
 +++ b/src/md5_netbsd.sh
 @@ -0,0 +1,19 @@
@@ -401,28 +362,24 @@ index 0000000000..fc8ad1133f
 +# NetBSD has md5(1) but neither md5sum nor head's -c is a problem here;
 +# double the hash the way md5_openbsd.sh does and take the 32 hex digits.
 +/usr/bin/md5 "$@" | /usr/bin/md5 | head -c 32
-diff --git a/src/tools/singlejar/BUILD b/src/tools/singlejar/BUILD
-index fc4a8c28b2..8151edfa34 100644
 --- a/src/tools/singlejar/BUILD
 +++ b/src/tools/singlejar/BUILD
-@@ -87,6 +87,7 @@ cc_binary(
+@@ -87,6 +87,7 @@
      ],
      linkopts = select({
          "//src/conditions:freebsd": ["-lm"],
 +        "//src/conditions:netbsd": ["-lm"],
          "//src/conditions:openbsd": ["-lm"],
-         # MinGW requires -municode when using wmain.
-         "//src/conditions:windows_gcc_like": ["-municode"],
-@@ -110,6 +111,7 @@ cc_binary(
+         "//conditions:default": [],
+     }),
+@@ -108,6 +109,7 @@
      ],
      linkopts = select({
          "//src/conditions:freebsd": ["-lm"],
 +        "//src/conditions:netbsd": ["-lm"],
          "//src/conditions:openbsd": ["-lm"],
-         # MinGW requires -municode when using wmain.
-         "//src/conditions:windows_gcc_like": ["-municode"],
-diff --git a/src/tools/singlejar/diag.h b/src/tools/singlejar/diag.h
-index f2e3e24028..fe6b584dfd 100644
+         "//conditions:default": [],
+     }),
 --- a/src/tools/singlejar/diag.h
 +++ b/src/tools/singlejar/diag.h
 @@ -20,7 +20,7 @@
@@ -434,8 +391,6 @@ index f2e3e24028..fe6b584dfd 100644
  
  #include <err.h>
  #define diag_err(...) err(__VA_ARGS__)
-diff --git a/src/tools/singlejar/mapped_file_posix.inc b/src/tools/singlejar/mapped_file_posix.inc
-index e8fcf0477b..5822e5465b 100644
 --- a/src/tools/singlejar/mapped_file_posix.inc
 +++ b/src/tools/singlejar/mapped_file_posix.inc
 @@ -26,7 +26,7 @@
@@ -447,8 +402,6 @@ index e8fcf0477b..5822e5465b 100644
        __SIZEOF_POINTER__ == 8)
  #error This code for 64 bit Unix.
  #endif
-diff --git a/src/tools/singlejar/zip_headers.h b/src/tools/singlejar/zip_headers.h
-index aea28784aa..b228089658 100644
 --- a/src/tools/singlejar/zip_headers.h
 +++ b/src/tools/singlejar/zip_headers.h
 @@ -28,7 +28,7 @@
@@ -460,11 +413,9 @@ index aea28784aa..b228089658 100644
  #include <sys/endian.h>
  #elif defined(__APPLE__) || defined(_WIN32)
  // Hopefully OSX and Windows will keep running solely on little endian CPUs, so:
-diff --git a/tools/jdk/BUILD.tools b/tools/jdk/BUILD.tools
-index a2295b0819..a9a2c1cd8e 100644
 --- a/tools/jdk/BUILD.tools
 +++ b/tools/jdk/BUILD.tools
-@@ -124,6 +124,7 @@ TARGET_NAMES = [
+@@ -124,6 +124,7 @@
      "jni_md_header-darwin",
      "jni_md_header-freebsd",
      "jni_md_header-linux",

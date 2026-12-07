@@ -119,8 +119,12 @@ NetBSD|DragonFly)
 	NB=$CI_DIR/netbsd
 	echo "=== NetBSD/DragonFly: bazel #31290 と module の当て物を差す"
 	patch -p1 -f -i "$NB/bazel-31290-netbsd.patch" </dev/null
-	patch -p1 -f -i "$NB/build_unix_jni-netbsd.patch" </dev/null
-	patch -p1 -f -i "$NB/build_unix_jni-dragonfly.patch" </dev/null
+	# build_unix_jni.sh は、sh 化した枝と master のままの枝で書き方が違う
+	# (set -- "$@" と FLAGS+=( ))。master のままの枝には .bash の方を当てる。
+	BJ=
+	head -1 scripts/bootstrap/build_unix_jni.sh | grep -q bash && BJ=.bash
+	patch -p1 -f -i "$NB/build_unix_jni-netbsd$BJ.patch" </dev/null
+	patch -p1 -f -i "$NB/build_unix_jni-dragonfly$BJ.patch" </dev/null
 	patch -p1 -f -i "$CI_DIR/musl-stat-master.patch" </dev/null
 	# DragonFly は master にも #31290 にも入っていないので、NetBSD の分の上に
 	# 同じ形で足す (src/conditions から unix_jni_bsd.cc まで)
