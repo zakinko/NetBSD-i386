@@ -1,4 +1,4 @@
-From 613c57aa5d303247377108e24480d20ff2423465 Mon Sep 17 00:00:00 2001
+From 81e2f048945682b4e10f6386220e07814252863f Mon Sep 17 00:00:00 2001
 From: Showta Ishizaki <zakinko@snowrabbit.org>
 Date: Tue, 8 Dec 2026 17:10:04 +0900
 Subject: [PATCH 2/2] tests: run the POSIX tests on MidnightBSD
@@ -8,9 +8,12 @@ tests are known to work on, and MidnightBSD is not among them, so
 make check stops with "No rule to make target 'check'" there.
 MidnightBSD is a FreeBSD derivative, so list it next to FreeBSD.
 ---
- tests/Makefile      | 2 +-
- tests/gzip/Makefile | 2 +-
- 2 files changed, 2 insertions(+), 2 deletions(-)
+ tests/Makefile                        | 2 +-
+ tests/cli-tests/common/mtime.sh       | 2 +-
+ tests/cli-tests/common/permissions.sh | 2 +-
+ tests/gzip/Makefile                   | 2 +-
+ tests/playTests.sh                    | 4 ++--
+ 5 files changed, 6 insertions(+), 6 deletions(-)
 
 diff --git a/tests/Makefile b/tests/Makefile
 index d12e42f3..4f2da1b2 100644
@@ -25,6 +28,32 @@ index d12e42f3..4f2da1b2 100644
  HOST_OS = POSIX
  
  .PHONY: test-valgrind
+diff --git a/tests/cli-tests/common/mtime.sh b/tests/cli-tests/common/mtime.sh
+index 344074d3..1eaf1543 100644
+--- a/tests/cli-tests/common/mtime.sh
++++ b/tests/cli-tests/common/mtime.sh
+@@ -2,7 +2,7 @@
+ 
+ MTIME="stat -c %Y"
+ case "$UNAME" in
+-    Darwin | FreeBSD | OpenBSD | NetBSD) MTIME="stat -f %m" ;;
++    Darwin | FreeBSD | OpenBSD | NetBSD | MidnightBSD) MTIME="stat -f %m" ;;
+ esac
+ 
+ assertSameMTime() {
+diff --git a/tests/cli-tests/common/permissions.sh b/tests/cli-tests/common/permissions.sh
+index 6bce1f0b..9302e3ad 100644
+--- a/tests/cli-tests/common/permissions.sh
++++ b/tests/cli-tests/common/permissions.sh
+@@ -2,7 +2,7 @@
+ 
+ GET_PERMS="stat -c %a"
+ case "$UNAME" in
+-    Darwin | FreeBSD | OpenBSD | NetBSD) GET_PERMS="stat -f %Lp" ;;
++    Darwin | FreeBSD | OpenBSD | NetBSD | MidnightBSD) GET_PERMS="stat -f %Lp" ;;
+ esac
+ 
+ assertFilePermissions() {
 diff --git a/tests/gzip/Makefile b/tests/gzip/Makefile
 index 23f5cfdc..c79478fe 100644
 --- a/tests/gzip/Makefile
@@ -38,6 +67,28 @@ index 23f5cfdc..c79478fe 100644
  
  test-%: zstd
  	@./test-driver.sh --test-name $* --log-file $*.log --trs-file $*.trs --expect-failure "no" --color-tests "yes" --enable-hard-errors "yes" ./$*.sh
+diff --git a/tests/playTests.sh b/tests/playTests.sh
+index 25cd8399..89c40111 100755
+--- a/tests/playTests.sh
++++ b/tests/playTests.sh
+@@ -136,7 +136,7 @@ esac
+ 
+ MTIME="stat -c %Y"
+ case "$UNAME" in
+-    Darwin | FreeBSD | OpenBSD | NetBSD) MTIME="stat -f %m" ;;
++    Darwin | FreeBSD | OpenBSD | NetBSD | MidnightBSD) MTIME="stat -f %m" ;;
+ esac
+ 
+ assertSameMTime() {
+@@ -148,7 +148,7 @@ assertSameMTime() {
+ 
+ GET_PERMS="stat -c %a"
+ case "$UNAME" in
+-    Darwin | FreeBSD | OpenBSD | NetBSD) GET_PERMS="stat -f %Lp" ;;
++    Darwin | FreeBSD | OpenBSD | NetBSD | MidnightBSD) GET_PERMS="stat -f %Lp" ;;
+ esac
+ 
+ assertFilePermissions() {
 -- 
 2.54.0 (Apple Git-157)
 

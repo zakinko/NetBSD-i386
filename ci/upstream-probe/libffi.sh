@@ -29,15 +29,15 @@ C
 run() {
 	d=$W/$1; mkdir -p "$d.x"; tar -xzf f.tgz -C "$d.x" && mv "$d.x"/* "$d" && rmdir "$d.x"; cd "$d" || return
 	[ "$1" = after ] && for p in "$P"/*.patch; do patch -f -s -p1 < "$p" || echo "RESULT $1 patch-failed"; done
-	{ sh autogen.sh && ./configure --prefix=$W/inst-$1; } > configure.log 2>&1 &&
-		make -j4 > build.log 2>&1 && make install > install.log 2>&1
+	{ sh autogen.sh && MAKE=gmake ./configure --prefix=$W/inst-$1; } > configure.log 2>&1 &&
+		gmake -j4 > build.log 2>&1 && gmake install > install.log 2>&1
 	rc=$?; echo "RESULT $1 build rc=$rc"; [ $rc -eq 0 ] || { tail -20 configure.log build.log; cd "$W"; return; }
 	cc -I$W/inst-$1/include -o $W/cl-$1 $W/cl.c -L$W/inst-$1/lib -lffi -Wl,-rpath,$W/inst-$1/lib
 	echo "RESULT $1 closure test: $($W/cl-$1 2>&1); rc=$?"
-	make check RUNTESTFLAGS="closure.exp" > check-closures.log 2>&1
+	gmake check RUNTESTFLAGS="closure.exp" > check-closures.log 2>&1
 	echo "RESULT $1 check closures rc=$?"; grep -h '^# of\|^FAIL' $(find . -name libffi.sum) check-closures.log 2>/dev/null | sort | uniq -c | head -12
 	if [ "$1" = after ]; then
-		make check > check.log 2>&1; echo "RESULT $1 check all rc=$?"
+		gmake check > check.log 2>&1; echo "RESULT $1 check all rc=$?"
 		grep -h '^# of' $(find . -name libffi.sum) | sort | uniq -c; grep -h '^FAIL' $(find . -name libffi.sum) | head -20
 	fi
 	cd "$W"

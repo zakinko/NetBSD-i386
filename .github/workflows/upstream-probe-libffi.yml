@@ -17,5 +17,5 @@ jobs:
       - uses: vmactions/openbsd-vm@v1
         with:
           envs: 'GITHUB_WORKSPACE'
-          prepare: pkg_add -I autoconf%2.72 automake%1.17 libtool dejagnu curl || pkg_add -I autoconf automake libtool dejagnu curl || true
+          prepare: pkg_add -I autoconf%2.72 automake%1.17 libtool dejagnu curl gmake || pkg_add -I autoconf automake libtool dejagnu curl gmake || true
           run: sh "$GITHUB_WORKSPACE/ci/upstream-probe/libffi.sh" ${{ inputs.rev }}

@@ -12,7 +12,7 @@ ls -l p.tgz
 run() {
 	d=$W/$1; mkdir -p "$d"; tar -xzf p.tgz -C "$d" --strip-components 1; cd "$d" || return
 	[ "$1" = after ] && for p in "$P"/*.patch; do patch -f -s -p1 < "$p" || echo "RESULT $1 patch-failed"; done
-	sh Configure -des -Duseshrplib -Dprefix=$W/inst-$1 < /dev/null > configure.log 2>&1
+	sh Configure -des -Dusedevel -Duseshrplib -Dprefix=$W/inst-$1 < /dev/null > configure.log 2>&1
 	r=$?; echo "RESULT $1 configure rc=$r"
 	[ $r = 0 ] || tail -25 configure.log | sed "s/^/RESULT $1 configure-tail: /"
 	grep -m3 -i "operating system name\|hints/midnightbsd\|hints/sysv\|Which of these apply" configure.log | sed "s/^/RESULT $1 configure: /"
