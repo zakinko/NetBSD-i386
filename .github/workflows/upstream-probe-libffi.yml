@@ -1,0 +1,21 @@
+# 上流 libffi の OpenBSD の当て物を、前と後で同じ job で建てる
+name: upstream-probe-libffi
+on:
+  workflow_dispatch:
+    inputs:
+      rev:
+        description: libffi の上流の commit
+        required: true
+concurrency:
+  group: upstream-probe-libffi-${{ github.run_id }}
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 80
+    steps:
+      - uses: actions/checkout@v4
+      - uses: vmactions/openbsd-vm@v1
+        with:
+          envs: 'GITHUB_WORKSPACE'
+          prepare: pkg_add -I autoconf%2.72 automake%1.17 libtool dejagnu curl || pkg_add -I autoconf automake libtool dejagnu curl || true
+          run: sh "$GITHUB_WORKSPACE/ci/upstream-probe/libffi.sh" ${{ inputs.rev }}
