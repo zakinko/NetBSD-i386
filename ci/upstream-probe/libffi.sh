@@ -27,8 +27,8 @@ int main(void) {
 }
 C
 run() {
-	d=$W/$1; mkdir -p "$d"; tar -xzf f.tgz -C "$d" --strip-components 1; cd "$d" || return
-	[ "$1" = after ] && for p in "$P"/*.patch; do patch -s -p1 < "$p" || echo "RESULT $1 patch-failed"; done
+	d=$W/$1; mkdir -p "$d.x"; tar -xzf f.tgz -C "$d.x" && mv "$d.x"/* "$d" && rmdir "$d.x"; cd "$d" || return
+	[ "$1" = after ] && for p in "$P"/*.patch; do patch -f -s -p1 < "$p" || echo "RESULT $1 patch-failed"; done
 	{ sh autogen.sh && ./configure --prefix=$W/inst-$1; } > configure.log 2>&1 &&
 		make -j4 > build.log 2>&1 && make install > install.log 2>&1
 	rc=$?; echo "RESULT $1 build rc=$rc"; [ $rc -eq 0 ] || { tail -20 configure.log build.log; cd "$W"; return; }

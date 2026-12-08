@@ -11,9 +11,10 @@ fetch -q -o p.tgz "https://github.com/Perl/perl5/archive/$REV.tar.gz" || curl -s
 ls -l p.tgz
 run() {
 	d=$W/$1; mkdir -p "$d"; tar -xzf p.tgz -C "$d" --strip-components 1; cd "$d" || return
-	[ "$1" = after ] && for p in "$P"/*.patch; do patch -s -p1 < "$p" || echo "RESULT $1 patch-failed"; done
+	[ "$1" = after ] && for p in "$P"/*.patch; do patch -f -s -p1 < "$p" || echo "RESULT $1 patch-failed"; done
 	sh Configure -des -Duseshrplib -Dprefix=$W/inst-$1 < /dev/null > configure.log 2>&1
-	echo "RESULT $1 configure rc=$?"
+	r=$?; echo "RESULT $1 configure rc=$r"
+	[ $r = 0 ] || tail -25 configure.log | sed "s/^/RESULT $1 configure-tail: /"
 	grep -m3 -i "operating system name\|hints/midnightbsd\|hints/sysv\|Which of these apply" configure.log | sed "s/^/RESULT $1 configure: /"
 	grep "^osname=\|^libs=\|^shrpenv=\|^ccdlflags=" config.sh 2>/dev/null | sed "s/^/RESULT $1 config.sh: /"
 	make -j4 > build.log 2>&1; echo "RESULT $1 make rc=$?"; tail -5 build.log
