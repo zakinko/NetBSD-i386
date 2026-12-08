@@ -1,0 +1,21 @@
+# 上流 CPython の MidnightBSD の当て物を、前と後で同じ job で建てる
+name: upstream-probe-cpython
+on:
+  workflow_dispatch:
+    inputs:
+      rev:
+        description: cpython の上流の commit
+        required: true
+concurrency:
+  group: upstream-probe-cpython-${{ github.run_id }}
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: vmactions/midnightbsd-vm@v1
+        with:
+          envs: 'GITHUB_WORKSPACE'
+          prepare: for p in gmake curl pkgconf libffi; do mport install $p || true; done
+          run: sh "$GITHUB_WORKSPACE/ci/upstream-probe/cpython.sh" ${{ inputs.rev }}
