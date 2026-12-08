@@ -6,7 +6,7 @@
 set -u
 REV=$1
 case "$(uname -s)" in
-DragonFly)	P=$GITHUB_WORKSPACE/ci/upstream-probe/cmake-df; BOPT="--system-libuv --system-curl" ;;
+DragonFly)	P=$GITHUB_WORKSPACE/ci/upstream-probe/cmake-df; BOPT="--system-libuv --system-curl --system-libarchive" ;;
 FreeBSD|NetBSD)	P=; BOPT= ;;   # 対照: 当て物なしで全試験
 MidnightBSD)	P=$GITHUB_WORKSPACE/ci/upstream-probe/cmake-mbsd; BOPT="" ;;
 esac

@@ -23,7 +23,7 @@ jobs:
         uses: vmactions/dragonflybsd-vm@v1
         with:
           envs: 'GITHUB_WORKSPACE'
-          prepare: pkg install -y libuv gmake curl openssl
+          prepare: pkg install -y libuv gmake curl openssl libarchive
           run: sh "$GITHUB_WORKSPACE/ci/upstream-probe/cmake.sh" ${{ inputs.rev }}
       - name: FreeBSD
         if: matrix.os == 'freebsd'

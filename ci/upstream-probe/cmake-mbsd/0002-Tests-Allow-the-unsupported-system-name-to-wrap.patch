@@ -1,4 +1,4 @@
-From d3bf377da6bb7552b143966a774ae6313434075b Mon Sep 17 00:00:00 2001
+From a09215307a907d8de4f84fe2b06d2fbb417d91a6 Mon Sep 17 00:00:00 2001
 From: Showta Ishizaki <zakinko@snowrabbit.org>
 Date: Wed, 9 Dec 2026 01:44:58 +0900
 Subject: [PATCH 2/2] Tests: Allow the unsupported system name to wrap

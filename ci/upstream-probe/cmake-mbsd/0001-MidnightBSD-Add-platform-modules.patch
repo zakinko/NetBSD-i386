@@ -1,4 +1,4 @@
-From 89a5ee3555a3098d72aca863469beafeb7d9a3a8 Mon Sep 17 00:00:00 2001
+From d8f5cbe2d8a0b5367e965772024873cc6c770302 Mon Sep 17 00:00:00 2001
 From: Showta Ishizaki <zakinko@snowrabbit.org>
 Date: Tue, 8 Dec 2026 15:15:22 +0900
 Subject: [PATCH 1/2] MidnightBSD: Add platform modules
@@ -10,16 +10,40 @@ still very close to it, so follow the DragonFly modules and load the
 FreeBSD ones.  Build the bundled libuv with its FreeBSD sources there
 too.
 ---
- Help/release/dev/MidnightBSD.rst              | 5 +++++
- Help/variable/BSD.rst                         | 2 +-
- Help/variable/CMAKE_HOST_BSD.rst              | 2 +-
- Help/variable/CMAKE_SYSTEM_NAME.rst           | 5 +++++
- Modules/Platform/MidnightBSD-Initialize.cmake | 2 ++
- Modules/Platform/MidnightBSD.cmake            | 3 +++
- Source/cmStateSnapshot.cxx                    | 3 +++
- Utilities/cmlibuv/CMakeLists.txt              | 2 +-
- 8 files changed, 21 insertions(+), 3 deletions(-)
+ Help/release/dev/MidnightBSD.rst                      | 5 +++++
+ Help/variable/BSD.rst                                 | 2 +-
+ Help/variable/CMAKE_HOST_BSD.rst                      | 2 +-
+ Help/variable/CMAKE_SYSTEM_NAME.rst                   | 5 +++++
+ Modules/Platform/Linker/MidnightBSD-ASM.cmake         | 4 ++++
+ Modules/Platform/Linker/MidnightBSD-C.cmake           | 4 ++++
+ Modules/Platform/Linker/MidnightBSD-CXX.cmake         | 4 ++++
+ Modules/Platform/Linker/MidnightBSD-Fortran.cmake     | 4 ++++
+ Modules/Platform/Linker/MidnightBSD-GNU-ASM.cmake     | 4 ++++
+ Modules/Platform/Linker/MidnightBSD-GNU-C.cmake       | 4 ++++
+ Modules/Platform/Linker/MidnightBSD-GNU-CXX.cmake     | 4 ++++
+ Modules/Platform/Linker/MidnightBSD-GNU-Fortran.cmake | 4 ++++
+ Modules/Platform/Linker/MidnightBSD-LLD-ASM.cmake     | 4 ++++
+ Modules/Platform/Linker/MidnightBSD-LLD-C.cmake       | 4 ++++
+ Modules/Platform/Linker/MidnightBSD-LLD-CXX.cmake     | 4 ++++
+ Modules/Platform/Linker/MidnightBSD-LLD-Fortran.cmake | 4 ++++
+ Modules/Platform/MidnightBSD-Initialize.cmake         | 2 ++
+ Modules/Platform/MidnightBSD.cmake                    | 3 +++
+ Source/cmStateSnapshot.cxx                            | 3 +++
+ Utilities/cmlibuv/CMakeLists.txt                      | 2 +-
+ 20 files changed, 69 insertions(+), 3 deletions(-)
  create mode 100644 Help/release/dev/MidnightBSD.rst
+ create mode 100644 Modules/Platform/Linker/MidnightBSD-ASM.cmake
+ create mode 100644 Modules/Platform/Linker/MidnightBSD-C.cmake
+ create mode 100644 Modules/Platform/Linker/MidnightBSD-CXX.cmake
+ create mode 100644 Modules/Platform/Linker/MidnightBSD-Fortran.cmake
+ create mode 100644 Modules/Platform/Linker/MidnightBSD-GNU-ASM.cmake
+ create mode 100644 Modules/Platform/Linker/MidnightBSD-GNU-C.cmake
+ create mode 100644 Modules/Platform/Linker/MidnightBSD-GNU-CXX.cmake
+ create mode 100644 Modules/Platform/Linker/MidnightBSD-GNU-Fortran.cmake
+ create mode 100644 Modules/Platform/Linker/MidnightBSD-LLD-ASM.cmake
+ create mode 100644 Modules/Platform/Linker/MidnightBSD-LLD-C.cmake
+ create mode 100644 Modules/Platform/Linker/MidnightBSD-LLD-CXX.cmake
+ create mode 100644 Modules/Platform/Linker/MidnightBSD-LLD-Fortran.cmake
  create mode 100644 Modules/Platform/MidnightBSD-Initialize.cmake
  create mode 100644 Modules/Platform/MidnightBSD.cmake
 
@@ -70,6 +94,126 @@ index 8e16e54bf2..c0a34cf127 100644
  ``MirBSD``
    MirOS BSD operating system
  
+diff --git a/Modules/Platform/Linker/MidnightBSD-ASM.cmake b/Modules/Platform/Linker/MidnightBSD-ASM.cmake
+new file mode 100644
+index 0000000000..fa886d1f23
+--- /dev/null
++++ b/Modules/Platform/Linker/MidnightBSD-ASM.cmake
+@@ -0,0 +1,4 @@
++# Distributed under the OSI-approved BSD 3-Clause License.  See accompanying
++# file LICENSE.rst or https://cmake.org/licensing for details.
++
++include(Platform/Linker/FreeBSD-ASM)
+diff --git a/Modules/Platform/Linker/MidnightBSD-C.cmake b/Modules/Platform/Linker/MidnightBSD-C.cmake
+new file mode 100644
+index 0000000000..5361770f92
+--- /dev/null
++++ b/Modules/Platform/Linker/MidnightBSD-C.cmake
+@@ -0,0 +1,4 @@
++# Distributed under the OSI-approved BSD 3-Clause License.  See accompanying
++# file LICENSE.rst or https://cmake.org/licensing for details.
++
++include(Platform/Linker/FreeBSD-C)
+diff --git a/Modules/Platform/Linker/MidnightBSD-CXX.cmake b/Modules/Platform/Linker/MidnightBSD-CXX.cmake
+new file mode 100644
+index 0000000000..5dd61243d0
+--- /dev/null
++++ b/Modules/Platform/Linker/MidnightBSD-CXX.cmake
+@@ -0,0 +1,4 @@
++# Distributed under the OSI-approved BSD 3-Clause License.  See accompanying
++# file LICENSE.rst or https://cmake.org/licensing for details.
++
++include(Platform/Linker/FreeBSD-CXX)
+diff --git a/Modules/Platform/Linker/MidnightBSD-Fortran.cmake b/Modules/Platform/Linker/MidnightBSD-Fortran.cmake
+new file mode 100644
+index 0000000000..ddb2fe6fe4
+--- /dev/null
++++ b/Modules/Platform/Linker/MidnightBSD-Fortran.cmake
+@@ -0,0 +1,4 @@
++# Distributed under the OSI-approved BSD 3-Clause License.  See accompanying
++# file LICENSE.rst or https://cmake.org/licensing for details.
++
++include(Platform/Linker/FreeBSD-Fortran)
+diff --git a/Modules/Platform/Linker/MidnightBSD-GNU-ASM.cmake b/Modules/Platform/Linker/MidnightBSD-GNU-ASM.cmake
+new file mode 100644
+index 0000000000..bef9efb850
+--- /dev/null
++++ b/Modules/Platform/Linker/MidnightBSD-GNU-ASM.cmake
+@@ -0,0 +1,4 @@
++# Distributed under the OSI-approved BSD 3-Clause License.  See accompanying
++# file LICENSE.rst or https://cmake.org/licensing for details.
++
++include(Platform/Linker/FreeBSD-GNU-ASM)
+diff --git a/Modules/Platform/Linker/MidnightBSD-GNU-C.cmake b/Modules/Platform/Linker/MidnightBSD-GNU-C.cmake
+new file mode 100644
+index 0000000000..c597602561
+--- /dev/null
++++ b/Modules/Platform/Linker/MidnightBSD-GNU-C.cmake
+@@ -0,0 +1,4 @@
++# Distributed under the OSI-approved BSD 3-Clause License.  See accompanying
++# file LICENSE.rst or https://cmake.org/licensing for details.
++
++include(Platform/Linker/FreeBSD-GNU-C)
+diff --git a/Modules/Platform/Linker/MidnightBSD-GNU-CXX.cmake b/Modules/Platform/Linker/MidnightBSD-GNU-CXX.cmake
+new file mode 100644
+index 0000000000..b2ea4530c9
+--- /dev/null
++++ b/Modules/Platform/Linker/MidnightBSD-GNU-CXX.cmake
+@@ -0,0 +1,4 @@
++# Distributed under the OSI-approved BSD 3-Clause License.  See accompanying
++# file LICENSE.rst or https://cmake.org/licensing for details.
++
++include(Platform/Linker/FreeBSD-GNU-CXX)
+diff --git a/Modules/Platform/Linker/MidnightBSD-GNU-Fortran.cmake b/Modules/Platform/Linker/MidnightBSD-GNU-Fortran.cmake
+new file mode 100644
+index 0000000000..ae9eba6a50
+--- /dev/null
++++ b/Modules/Platform/Linker/MidnightBSD-GNU-Fortran.cmake
+@@ -0,0 +1,4 @@
++# Distributed under the OSI-approved BSD 3-Clause License.  See accompanying
++# file LICENSE.rst or https://cmake.org/licensing for details.
++
++include(Platform/Linker/FreeBSD-GNU-Fortran)
+diff --git a/Modules/Platform/Linker/MidnightBSD-LLD-ASM.cmake b/Modules/Platform/Linker/MidnightBSD-LLD-ASM.cmake
+new file mode 100644
+index 0000000000..b6106ded1f
+--- /dev/null
++++ b/Modules/Platform/Linker/MidnightBSD-LLD-ASM.cmake
+@@ -0,0 +1,4 @@
++# Distributed under the OSI-approved BSD 3-Clause License.  See accompanying
++# file LICENSE.rst or https://cmake.org/licensing for details.
++
++include(Platform/Linker/FreeBSD-LLD-ASM)
+diff --git a/Modules/Platform/Linker/MidnightBSD-LLD-C.cmake b/Modules/Platform/Linker/MidnightBSD-LLD-C.cmake
+new file mode 100644
+index 0000000000..e10eaa51db
+--- /dev/null
++++ b/Modules/Platform/Linker/MidnightBSD-LLD-C.cmake
+@@ -0,0 +1,4 @@
++# Distributed under the OSI-approved BSD 3-Clause License.  See accompanying
++# file LICENSE.rst or https://cmake.org/licensing for details.
++
++include(Platform/Linker/FreeBSD-LLD-C)
+diff --git a/Modules/Platform/Linker/MidnightBSD-LLD-CXX.cmake b/Modules/Platform/Linker/MidnightBSD-LLD-CXX.cmake
+new file mode 100644
+index 0000000000..fa4387f567
+--- /dev/null
++++ b/Modules/Platform/Linker/MidnightBSD-LLD-CXX.cmake
+@@ -0,0 +1,4 @@
++# Distributed under the OSI-approved BSD 3-Clause License.  See accompanying
++# file LICENSE.rst or https://cmake.org/licensing for details.
++
++include(Platform/Linker/FreeBSD-LLD-CXX)
+diff --git a/Modules/Platform/Linker/MidnightBSD-LLD-Fortran.cmake b/Modules/Platform/Linker/MidnightBSD-LLD-Fortran.cmake
+new file mode 100644
+index 0000000000..81542e3ea6
+--- /dev/null
++++ b/Modules/Platform/Linker/MidnightBSD-LLD-Fortran.cmake
+@@ -0,0 +1,4 @@
++# Distributed under the OSI-approved BSD 3-Clause License.  See accompanying
++# file LICENSE.rst or https://cmake.org/licensing for details.
++
++include(Platform/Linker/FreeBSD-LLD-Fortran)
 diff --git a/Modules/Platform/MidnightBSD-Initialize.cmake b/Modules/Platform/MidnightBSD-Initialize.cmake
 new file mode 100644
 index 0000000000..5508d32347
