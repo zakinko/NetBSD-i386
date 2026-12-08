@@ -24,7 +24,7 @@ mk() {	# $1=variant
 	esac
 	grep -n -A5 'SETSIGDEF) {' lib/libc/gen/posix_spawn.c | sed "s/^/RESULT $1 src: /"
 }
-for v in before after skip sys; do
+for v in before after; do
 	mk $v || continue
 	cc -I. -c -o ps-$v.o lib/libc/gen/posix_spawn.c 2> cc-$v.log; echo "RESULT $v compile rc=$?"; head -5 cc-$v.log
 	for l in plain pthread static; do
