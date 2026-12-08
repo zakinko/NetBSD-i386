@@ -1,0 +1,119 @@
+From e82839e3487ce8748c882bebcfe8d00e52ade28b Mon Sep 17 00:00:00 2001
+From: Showta Ishizaki <zakinko@snowrabbit.org>
+Date: Tue, 8 Dec 2026 15:15:22 +0900
+Subject: [PATCH] MidnightBSD: Add platform modules
+
+On MidnightBSD, `uname` reports `MidnightBSD` and CMake warns that the
+system is unknown to it, so no platform settings are loaded and
+libraries are not found.  MidnightBSD was forked from FreeBSD and is
+still very close to it, so follow the DragonFly modules and load the
+FreeBSD ones.  Build the bundled libuv with its FreeBSD sources there
+too.
+---
+ Help/release/dev/MidnightBSD.rst              | 5 +++++
+ Help/variable/BSD.rst                         | 2 +-
+ Help/variable/CMAKE_HOST_BSD.rst              | 2 +-
+ Help/variable/CMAKE_SYSTEM_NAME.rst           | 5 +++++
+ Modules/Platform/MidnightBSD-Initialize.cmake | 2 ++
+ Modules/Platform/MidnightBSD.cmake            | 3 +++
+ Source/cmStateSnapshot.cxx                    | 3 +++
+ Utilities/cmlibuv/CMakeLists.txt              | 2 +-
+ 8 files changed, 21 insertions(+), 3 deletions(-)
+ create mode 100644 Help/release/dev/MidnightBSD.rst
+ create mode 100644 Modules/Platform/MidnightBSD-Initialize.cmake
+ create mode 100644 Modules/Platform/MidnightBSD.cmake
+
+diff --git a/Help/release/dev/MidnightBSD.rst b/Help/release/dev/MidnightBSD.rst
+new file mode 100644
+index 0000000000..0cb729ab67
+--- /dev/null
++++ b/Help/release/dev/MidnightBSD.rst
+@@ -0,0 +1,5 @@
++MidnightBSD
++-----------
++
++* The MidnightBSD operating system is now supported.
++  It uses the same platform settings as FreeBSD.
+diff --git a/Help/variable/BSD.rst b/Help/variable/BSD.rst
+index fdfe5ec98c..6f752efd65 100644
+--- a/Help/variable/BSD.rst
++++ b/Help/variable/BSD.rst
+@@ -4,4 +4,4 @@ BSD
+ .. versionadded:: 3.25
+ 
+ Set to a string value when the target system is BSD. This value can be one of
+-the following: DragonFlyBSD, FreeBSD, OpenBSD, or NetBSD.
++the following: DragonFlyBSD, FreeBSD, MidnightBSD, OpenBSD, or NetBSD.
+diff --git a/Help/variable/CMAKE_HOST_BSD.rst b/Help/variable/CMAKE_HOST_BSD.rst
+index d3554f94f6..a4c9089212 100644
+--- a/Help/variable/CMAKE_HOST_BSD.rst
++++ b/Help/variable/CMAKE_HOST_BSD.rst
+@@ -4,4 +4,4 @@ CMAKE_HOST_BSD
+ .. versionadded:: 3.25
+ 
+ Set to a string value when the host system is BSD. This value can be one of
+-the following: DragonFlyBSD, FreeBSD, OpenBSD, or NetBSD.
++the following: DragonFlyBSD, FreeBSD, MidnightBSD, OpenBSD, or NetBSD.
+diff --git a/Help/variable/CMAKE_SYSTEM_NAME.rst b/Help/variable/CMAKE_SYSTEM_NAME.rst
+index 8e16e54bf2..c0a34cf127 100644
+--- a/Help/variable/CMAKE_SYSTEM_NAME.rst
++++ b/Help/variable/CMAKE_SYSTEM_NAME.rst
+@@ -159,6 +159,11 @@ UNIX Platforms
+ ``Linux``
+   All Linux-based distributions
+ 
++``MidnightBSD``
++  .. versionadded:: 4.6
++
++  BSD-derived operating system
++
+ ``MirBSD``
+   MirOS BSD operating system
+ 
+diff --git a/Modules/Platform/MidnightBSD-Initialize.cmake b/Modules/Platform/MidnightBSD-Initialize.cmake
+new file mode 100644
+index 0000000000..5508d32347
+--- /dev/null
++++ b/Modules/Platform/MidnightBSD-Initialize.cmake
+@@ -0,0 +1,2 @@
++include(Platform/FreeBSD-Initialize)
++set(BSD "MidnightBSD")
+diff --git a/Modules/Platform/MidnightBSD.cmake b/Modules/Platform/MidnightBSD.cmake
+new file mode 100644
+index 0000000000..c4ad32994f
+--- /dev/null
++++ b/Modules/Platform/MidnightBSD.cmake
+@@ -0,0 +1,3 @@
++# MidnightBSD was forked from FreeBSD and is still very close to it.
++
++include(Platform/FreeBSD)
+diff --git a/Source/cmStateSnapshot.cxx b/Source/cmStateSnapshot.cxx
+index b1013bfb0e..257f438d72 100644
+--- a/Source/cmStateSnapshot.cxx
++++ b/Source/cmStateSnapshot.cxx
+@@ -551,6 +551,9 @@ void cmStateSnapshot::SetDefaultDefinitions()
+ #if defined(__OpenBSD__)
+   this->SetDefinition("BSD", "OpenBSD");
+   this->SetDefinition("CMAKE_HOST_BSD", "OpenBSD");
++#elif defined(__MidnightBSD__)
++  this->SetDefinition("BSD", "MidnightBSD");
++  this->SetDefinition("CMAKE_HOST_BSD", "MidnightBSD");
+ #elif defined(__FreeBSD__)
+   this->SetDefinition("BSD", "FreeBSD");
+   this->SetDefinition("CMAKE_HOST_BSD", "FreeBSD");
+diff --git a/Utilities/cmlibuv/CMakeLists.txt b/Utilities/cmlibuv/CMakeLists.txt
+index 29eaeb3d6c..40ce08ab53 100644
+--- a/Utilities/cmlibuv/CMakeLists.txt
++++ b/Utilities/cmlibuv/CMakeLists.txt
+@@ -224,7 +224,7 @@ if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+     )
+ endif()
+ 
+-if(CMAKE_SYSTEM_NAME STREQUAL "FreeBSD")
++if(CMAKE_SYSTEM_NAME STREQUAL "FreeBSD" OR CMAKE_SYSTEM_NAME STREQUAL "MidnightBSD")
+   list(APPEND uv_libraries
+     )
+   list(APPEND uv_headers
+-- 
+2.54.0 (Apple Git-157)
+

@@ -1,0 +1,34 @@
+# 上流 CMake の DragonFly と MidnightBSD の当て物を、前と後で同じ job で bootstrap する
+name: upstream-probe-cmake
+on:
+  workflow_dispatch:
+    inputs:
+      rev:
+        description: CMake の上流の commit
+        required: true
+concurrency:
+  group: upstream-probe-cmake-${{ github.run_id }}
+jobs:
+  probe:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [dragonflybsd, midnightbsd]
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+      - name: DragonFly
+        if: matrix.os == 'dragonflybsd'
+        uses: vmactions/dragonflybsd-vm@v1
+        with:
+          envs: 'GITHUB_WORKSPACE'
+          prepare: pkg install -y libuv gmake curl openssl
+          run: sh "$GITHUB_WORKSPACE/ci/upstream-probe/cmake.sh" ${{ inputs.rev }}
+      - name: MidnightBSD
+        if: matrix.os == 'midnightbsd'
+        uses: vmactions/midnightbsd-vm@v1
+        with:
+          envs: 'GITHUB_WORKSPACE'
+          prepare: for p in gmake curl; do mport install $p || true; done
+          run: sh "$GITHUB_WORKSPACE/ci/upstream-probe/cmake.sh" ${{ inputs.rev }}
