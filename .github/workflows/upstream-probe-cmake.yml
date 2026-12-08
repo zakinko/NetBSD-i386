@@ -13,7 +13,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [dragonflybsd, midnightbsd]
+        os: [dragonflybsd, midnightbsd, freebsd, netbsd]
     runs-on: ubuntu-latest
     timeout-minutes: 180
     steps:
@@ -24,6 +24,20 @@ jobs:
         with:
           envs: 'GITHUB_WORKSPACE'
           prepare: pkg install -y libuv gmake curl openssl
+          run: sh "$GITHUB_WORKSPACE/ci/upstream-probe/cmake.sh" ${{ inputs.rev }}
+      - name: FreeBSD
+        if: matrix.os == 'freebsd'
+        uses: vmactions/freebsd-vm@v1
+        with:
+          envs: 'GITHUB_WORKSPACE'
+          prepare: pkg install -y gmake curl bash
+          run: sh "$GITHUB_WORKSPACE/ci/upstream-probe/cmake.sh" ${{ inputs.rev }}
+      - name: NetBSD
+        if: matrix.os == 'netbsd'
+        uses: vmactions/netbsd-vm@v1
+        with:
+          envs: 'GITHUB_WORKSPACE'
+          prepare: /usr/sbin/pkg_add gmake curl bash
           run: sh "$GITHUB_WORKSPACE/ci/upstream-probe/cmake.sh" ${{ inputs.rev }}
       - name: MidnightBSD
         if: matrix.os == 'midnightbsd'

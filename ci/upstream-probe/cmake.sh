@@ -6,7 +6,8 @@
 set -u
 REV=$1
 case "$(uname -s)" in
-DragonFly)	P=$GITHUB_WORKSPACE/ci/upstream-probe/cmake-df; BOPT="--system-libuv" ;;
+DragonFly)	P=$GITHUB_WORKSPACE/ci/upstream-probe/cmake-df; BOPT="--system-libuv --system-curl" ;;
+FreeBSD|NetBSD)	P=; BOPT= ;;   # 対照: 当て物なしで全試験
 MidnightBSD)	P=$GITHUB_WORKSPACE/ci/upstream-probe/cmake-mbsd; BOPT="" ;;
 esac
 W=/var/tmp/cmprobe; rm -rf "$W"; mkdir -p "$W"; cd "$W" || exit 1
@@ -46,10 +47,18 @@ run() {
 	gmake -j4 > build.log 2>&1 || make -j4 > build.log 2>&1; r=$?
 	echo "RESULT $1 build rc=$r"; [ $r -eq 0 ] || { tail -15 build.log; cd "$W"; return; }
 	rm -rf "$W/pb-$1"; ./bin/cmake -S "$W/proj" -B "$W/pb-$1" 2>&1 | grep -E "probe:|unknown|Warning" | sed "s/^/RESULT $1 project: /"
-	if [ "$1" = after ]; then
+	if [ "$1" != before ]; then
 		./bin/ctest -j4 -R '^(CMakeLib\.|kwsys\.|RunCMake\.(CommandLine|install|find_library|Platform|file-GET_RUNTIME_DEPENDENCIES))' > ctest.log 2>&1
-		echo "RESULT $1 ctest rc=$?"; grep -E "tests passed|tests failed|\*\*\*Failed|Not Run|Timeout" ctest.log | head -20; ./bin/ctest --rerun-failed --output-on-failure 2>&1 | grep -iE "error|fail|expect|actual|unexpected" | head -60 | sed "s/^/RESULT $1 ctfail: /"
+		echo "RESULT $1 ctest rc=$?"; grep -E "tests passed|tests failed" ctest.log
+		grep -E "\*\*\*Failed|Not Run|Timeout" ctest.log | sed "s/^/RESULT $1 selfail: /"
+		# 全試験。落ちた物の名前を全部出す (対照と突き合わせる)
+		./bin/ctest -j4 --timeout 600 > ctest-all.log 2>&1
+		echo "RESULT $1 ctest-all rc=$?"; grep -E "tests passed|tests failed" ctest-all.log | sed "s/^/RESULT $1 all: /"
+		sed -n '/The following tests FAILED/,$p' ctest-all.log | grep -E '^ +[0-9]+ - ' | sed "s/^/RESULT $1 allfail: /"
 	fi
 	cd "$W"
 }
-run before; run after
+case "$(uname -s)" in
+FreeBSD|NetBSD)	run ctrl ;;
+*)	run before; run after ;;
+esac
