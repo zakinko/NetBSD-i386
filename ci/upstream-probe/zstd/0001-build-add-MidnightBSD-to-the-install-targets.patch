@@ -1,0 +1,43 @@
+From 01de6fae99c45b1f7a422a97612110111cce9866 Mon Sep 17 00:00:00 2001
+From: Showta Ishizaki <zakinko@snowrabbit.org>
+Date: Tue, 8 Dec 2026 14:54:25 +0900
+Subject: [PATCH] build: add MidnightBSD to the install targets
+
+On MidnightBSD "make install" stops with "No rule to make target
+'install'", because the install targets are defined only for the
+systems in INSTALL_OS_LIST and MidnightBSD is not one of them.
+
+MidnightBSD is derived from FreeBSD and keeps the same layout, so
+also install the pkg-config file under libdata/pkgconfig as on
+FreeBSD.
+---
+ lib/Makefile        | 2 +-
+ lib/install_oses.mk | 2 +-
+ 2 files changed, 2 insertions(+), 2 deletions(-)
+
+diff --git a/lib/Makefile b/lib/Makefile
+index 76471499..322c544b 100644
+--- a/lib/Makefile
++++ b/lib/Makefile
+@@ -313,7 +313,7 @@ else
+   PCLIB := $(LDFLAGS_DYNLIB)
+ endif
+ 
+-ifneq (,$(filter FreeBSD NetBSD DragonFly,$(UNAME)))
++ifneq (,$(filter FreeBSD MidnightBSD NetBSD DragonFly,$(UNAME)))
+   PKGCONFIGDIR ?= $(PREFIX)/libdata/pkgconfig
+ else
+   PKGCONFIGDIR ?= $(LIBDIR)/pkgconfig
+diff --git a/lib/install_oses.mk b/lib/install_oses.mk
+index c2cdd163..0269e7dd 100644
+--- a/lib/install_oses.mk
++++ b/lib/install_oses.mk
+@@ -14,4 +14,4 @@
+ UNAME := $(shell sh -c 'MSYSTEM="MSYS" uname')
+ 
+ # List of OSes for which target install is supported
+-INSTALL_OS_LIST ?= Linux Darwin GNU/kFreeBSD GNU OpenBSD FreeBSD NetBSD DragonFly SunOS Haiku AIX MSYS_NT% CYGWIN_NT%
++INSTALL_OS_LIST ?= Linux Darwin GNU/kFreeBSD GNU OpenBSD FreeBSD MidnightBSD NetBSD DragonFly SunOS Haiku AIX MSYS_NT% CYGWIN_NT%
+-- 
+2.54.0 (Apple Git-157)
+
