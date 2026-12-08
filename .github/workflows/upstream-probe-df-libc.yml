@@ -1,0 +1,18 @@
+# DragonFly の libc の posix_spawn が SETSIGDEF の全集合で EINVAL になるかを測る。dispatch だけ。
+name: upstream-probe-df-libc
+on:
+  workflow_dispatch:
+concurrency:
+  group: upstream-probe-df-libc-${{ github.run_id }}
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: vmactions/dragonflybsd-vm@v1
+        with:
+          envs: 'GITHUB_WORKSPACE'
+          run: |
+            uname -a
+            cc -Wall -o "$HOME/dfsig" "$GITHUB_WORKSPACE/ci/upstream-probe/df-spawn-sigdef.c" && "$HOME/dfsig"
