@@ -13,7 +13,7 @@ mkdir -p lib/libc/gen; cp ps.c lib/libc/gen/posix_spawn.c
 for v in before after; do
 	[ $v = after ] && { patch -f -s -p1 < $P/df-libc-posix_spawn.patch || echo "RESULT after patch-failed"; }
 	cc -I. -c -o ps-$v.o lib/libc/gen/posix_spawn.c 2> cc-$v.log; echo "RESULT $v compile rc=$?"; head -5 cc-$v.log
-	cc -Wall -o t-$v "$P/df-spawn-sigdef.c" ps-$v.o > link-$v.log 2>&1; echo "RESULT $v link rc=$?"; sed "s/^/RESULT $v link: /" link-$v.log | head -15
+	cc -Wall -o t-$v "$P/df-spawn-sigdef.c" "$P/df-execvpe-shim.c" ps-$v.o > link-$v.log 2>&1; echo "RESULT $v link rc=$?"; sed "s/^/RESULT $v link: /" link-$v.log | head -15
 	[ -x t-$v ] && ./t-$v | sed "s/^RESULT /RESULT $v /"
 	nm ps-$v.o | sed "s/^/RESULT $v nm: /" | head -20
 done
