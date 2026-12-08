@@ -1,0 +1,43 @@
+From 3cda9dff36233379b4235d5528250e718141e666 Mon Sep 17 00:00:00 2001
+From: Showta Ishizaki <zakinko@snowrabbit.org>
+Date: Tue, 8 Dec 2026 14:51:53 +0900
+Subject: [PATCH] Configure: recognise MidnightBSD
+
+Configure has no entry for MidnightBSD in its table from uname to
+osname, although hints/midnightbsd.sh exists, so on MidnightBSD it
+falls back to asking for the operating system name and offers sysv,
+and the hints are never read.
+
+With osname set, a perl built with -Duseshrplib still fails once
+installed with "Shared object "libperl.so" not found", because
+midnightbsd is missing from the case that adds the run path for the
+shared libperl.  Add it there with the other BSDs.
+---
+ Configure | 4 +++-
+ 1 file changed, 3 insertions(+), 1 deletion(-)
+
+diff --git a/Configure b/Configure
+index 65582afbda..59d6d1fb6c 100755
+--- a/Configure
++++ b/Configure
+@@ -3557,6 +3557,8 @@ EOM
+ 			esac
+ 			$test -f /system/lib/libandroid.so && osname=linux-android
+ 			;;
++		midnightbsd) osname=midnightbsd
++			osvers="$3" ;;
+ 		MiNT)	osname=mint
+ 			;;
+ 		minix)	osname=minix
+@@ -8851,7 +8853,7 @@ if "$useshrplib"; then
+ 	solaris)
+ 		xxx="-R $shrpdir"
+ 		;;
+-	freebsd|minix|mirbsd|netbsd|openbsd|interix|dragonfly|bitrig)
++	freebsd|midnightbsd|minix|mirbsd|netbsd|openbsd|interix|dragonfly|bitrig)
+ 		xxx="-Wl,-R$shrpdir"
+ 		;;
+ 	bsdos|linux|irix*|dec_osf|gnu*|haiku)
+-- 
+2.54.0 (Apple Git-157)
+
