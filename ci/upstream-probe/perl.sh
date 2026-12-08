@@ -11,7 +11,9 @@ fetch -q -o p.tgz "https://github.com/Perl/perl5/archive/$REV.tar.gz" || curl -s
 ls -l p.tgz
 run() {
 	d=$W/$1; mkdir -p "$d"; tar -xzf p.tgz -C "$d" --strip-components 1; cd "$d" || return
-	[ "$1" = after ] && for p in "$P"/*.patch; do patch -f -s -p1 < "$p" || echo "RESULT $1 patch-failed"; done
+	[ "$1" != before ] && for p in "$P"/*.patch; do patch -f -s -p1 < "$p" || echo "RESULT $1 patch-failed"; done
+	# osonly: osname の行だけ当て、run path の case からは midnightbsd を外す
+	[ "$1" = osonly ] && sed -i '' 's/freebsd|midnightbsd|minix/freebsd|minix/' Configure && echo "RESULT $1 rpath-case: $(grep -c 'freebsd|midnightbsd|minix' Configure)"
 	sh Configure -des -Dusedevel -Duseshrplib -Dprefix=$W/inst-$1 < /dev/null > configure.log 2>&1
 	r=$?; echo "RESULT $1 configure rc=$r"
 	[ $r = 0 ] || tail -25 configure.log | sed "s/^/RESULT $1 configure-tail: /"
@@ -28,4 +30,4 @@ run() {
 	fi
 	cd "$W"
 }
-run before; run after
+run before; run osonly; run after
