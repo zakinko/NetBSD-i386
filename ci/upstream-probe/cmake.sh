@@ -56,6 +56,8 @@ run() {
 		./bin/ctest -j4 --timeout 600 > ctest-all.log 2>&1
 		echo "RESULT $1 ctest-all rc=$?"; grep -E '\*\*\*(Failed|Exception)|Timeout' ctest-all.log | sed "s/^/RESULT $1 allfail2: /"; grep -E "tests passed|tests failed" ctest-all.log | sed "s/^/RESULT $1 all: /"
 		sed -n '/The following tests FAILED/,$p' ctest-all.log | grep -E '^[[:space:]]+[0-9]+ - ' | sed "s/^/RESULT $1 allfail: /"
+		./bin/ctest --rerun-failed --output-on-failure > ctest-re.log 2>&1
+		grep -E -B2 -A6 'FAILED:|actual-stderr|Error' ctest-re.log | head -150 | sed "s/^/RESULT $1 refail: /"
 	fi
 	cd "$W"
 }

@@ -1,0 +1,56 @@
+From a09215307a907d8de4f84fe2b06d2fbb417d91a6 Mon Sep 17 00:00:00 2001
+From: Showta Ishizaki <zakinko@snowrabbit.org>
+Date: Wed, 9 Dec 2026 01:44:58 +0900
+Subject: [PATCH 2/2] Tests: Allow the unsupported system name to wrap
+
+The install tests for an unsupported RUNTIME_DEPENDENCIES or
+RUNTIME_DEPENDENCY_SET expect the quoted system name on the same line
+as the rest of the message.  The message is wrapped, so a longer name
+such as "MidnightBSD" moves to the next line and the tests fail
+although the error is the expected one.  Accept a line break before
+the name.
+---
+ .../install/RUNTIME_DEPENDENCY_SET-unsupported-stderr.txt      | 3 ++-
+ .../TARGETS-RUNTIME_DEPENDENCIES-unsupported-stderr.txt        | 3 ++-
+ .../TARGETS-RUNTIME_DEPENDENCY_SET-unsupported-stderr.txt      | 3 ++-
+ 3 files changed, 6 insertions(+), 3 deletions(-)
+
+diff --git a/Tests/RunCMake/install/RUNTIME_DEPENDENCY_SET-unsupported-stderr.txt b/Tests/RunCMake/install/RUNTIME_DEPENDENCY_SET-unsupported-stderr.txt
+index cab309b2cb..bb036ee143 100644
+--- a/Tests/RunCMake/install/RUNTIME_DEPENDENCY_SET-unsupported-stderr.txt
++++ b/Tests/RunCMake/install/RUNTIME_DEPENDENCY_SET-unsupported-stderr.txt
+@@ -1,5 +1,6 @@
+ ^CMake Error at RUNTIME_DEPENDENCY_SET-unsupported\.cmake:[0-9]+ \(install\):
+-  install RUNTIME_DEPENDENCY_SET is not supported on system "[^
++  install RUNTIME_DEPENDENCY_SET is not supported on system[
++ ]+"[^
+ ]*"
+ Call Stack \(most recent call first\):
+   CMakeLists\.txt:[0-9]+ \(include\)$
+diff --git a/Tests/RunCMake/install/TARGETS-RUNTIME_DEPENDENCIES-unsupported-stderr.txt b/Tests/RunCMake/install/TARGETS-RUNTIME_DEPENDENCIES-unsupported-stderr.txt
+index c098a4c4e2..a8c1a46c55 100644
+--- a/Tests/RunCMake/install/TARGETS-RUNTIME_DEPENDENCIES-unsupported-stderr.txt
++++ b/Tests/RunCMake/install/TARGETS-RUNTIME_DEPENDENCIES-unsupported-stderr.txt
+@@ -1,5 +1,6 @@
+ ^CMake Error at TARGETS-RUNTIME_DEPENDENCIES-unsupported\.cmake:[0-9]+ \(install\):
+-  install TARGETS RUNTIME_DEPENDENCIES is not supported on system "[^
++  install TARGETS RUNTIME_DEPENDENCIES is not supported on system[
++ ]+"[^
+ ]*"
+ Call Stack \(most recent call first\):
+   CMakeLists\.txt:[0-9]+ \(include\)$
+diff --git a/Tests/RunCMake/install/TARGETS-RUNTIME_DEPENDENCY_SET-unsupported-stderr.txt b/Tests/RunCMake/install/TARGETS-RUNTIME_DEPENDENCY_SET-unsupported-stderr.txt
+index f660346b44..168f78e5aa 100644
+--- a/Tests/RunCMake/install/TARGETS-RUNTIME_DEPENDENCY_SET-unsupported-stderr.txt
++++ b/Tests/RunCMake/install/TARGETS-RUNTIME_DEPENDENCY_SET-unsupported-stderr.txt
+@@ -1,5 +1,6 @@
+ ^CMake Error at TARGETS-RUNTIME_DEPENDENCY_SET-unsupported\.cmake:[0-9]+ \(install\):
+-  install TARGETS RUNTIME_DEPENDENCY_SET is not supported on system "[^
++  install TARGETS RUNTIME_DEPENDENCY_SET is not supported on system[
++ ]+"[^
+ ]*"
+ Call Stack \(most recent call first\):
+   CMakeLists\.txt:[0-9]+ \(include\)$
+-- 
+2.54.0 (Apple Git-157)
+
