@@ -1,0 +1,34 @@
+# 上流 CPython の configure を、上流と同じ container で生成し直して、当て物の configure と比べる
+#   一: 手を入れていない木で生成し直しても差が出ないこと
+#   二: configure.ac の直しだけを当てて生成し直した configure が、当て物の configure と一致すること
+name: upstream-probe-cpython-regen
+on:
+  workflow_dispatch:
+    inputs:
+      rev:
+        description: cpython の上流の commit
+        required: true
+concurrency:
+  group: upstream-probe-cpython-regen-${{ github.run_id }}
+jobs:
+  regen:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: regen
+        run: |
+          set -u
+          P=$GITHUB_WORKSPACE/ci/upstream-probe/cpython
+          git clone -q --filter=blob:none https://github.com/python/cpython.git cpy
+          cd cpy && git checkout -q ${{ inputs.rev }}
+          Tools/build/regen-configure.sh > regen1.log 2>&1; echo "RESULT clean regen rc=$?"
+          echo "RESULT clean diff: $(git status --porcelain | tr '\n' ' ')"
+          git diff --stat | sed 's/^/RESULT clean stat: /'
+          git checkout -q -- .
+          for p in "$P"/*.patch; do git apply --include=configure.ac "$p" || echo "RESULT apply-failed"; done
+          git diff --stat | sed 's/^/RESULT ac-only stat: /'
+          Tools/build/regen-configure.sh > regen2.log 2>&1; echo "RESULT patched regen rc=$?"
+          git stash -q
+          for p in "$P"/*.patch; do git apply "$p"; done
+          if git diff --quiet stash@{0} -- configure; then echo "RESULT configure matches patch: yes"; else echo "RESULT configure matches patch: NO"; git diff stash@{0} -- configure | head -40; fi
