@@ -16,7 +16,7 @@ run() {
 	echo "RESULT $1 install rc=$r"; grep -i 'no rule\|error' install.log | head -5 | sed "s/^/RESULT $1 install: /"
 	( cd $W/inst-$1 2>/dev/null && find . -type f | sort | sed "s/^/RESULT $1 file: /" )
 	[ -x "$W/inst-$1/usr/local/bin/zstd" ] && echo "RESULT $1 run: $(LD_LIBRARY_PATH=$W/inst-$1/usr/local/lib $W/inst-$1/usr/local/bin/zstd --version)"
-	if [ "$1" = after ]; then gmake -j4 check > check.log 2>&1; echo "RESULT $1 gmake check rc=$?"; tail -5 check.log; fi
+	if true; then gmake -j4 check > check.log 2>&1; echo "RESULT $1 gmake check rc=$?"; tail -5 check.log; fi
 	cd "$W"
 }
 run before; run after
