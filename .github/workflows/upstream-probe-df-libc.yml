@@ -15,4 +15,4 @@ jobs:
           envs: 'GITHUB_WORKSPACE'
           run: |
             uname -a
-            cc -Wall -o "$HOME/dfsig" "$GITHUB_WORKSPACE/ci/upstream-probe/df-spawn-sigdef.c" && "$HOME/dfsig"
+            sh "$GITHUB_WORKSPACE/ci/upstream-probe/df-libc.sh"
