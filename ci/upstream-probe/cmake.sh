@@ -22,7 +22,12 @@ message(STATUS "probe: CMAKE_SYSTEM_NAME=${CMAKE_SYSTEM_NAME} BSD=${BSD} CMAKE_H
 C
 run() {
 	d=$W/$1; mkdir -p "$d"; tar -xzf c.tgz -C "$d" --strip-components 1; cd "$d" || return
-	[ "$1" = after ] && for p in "$P"/*.patch; do patch -s -p1 < "$p" || echo "RESULT $1 patch-failed $p"; done
+	[ "$1" = after ] && for p in "$P"/*.patch; do patch -f -s -p1 < "$p" || echo "RESULT $1 patch-failed $p"; done
+	# DragonFly: 同梱の libuv は libc の posix_spawn の不具合 (SETSIGDEF と signal 128) を踏む。
+	# 前と後の両方に libuv 側の手当てを当て、CMake の当て物だけの差を見る。
+	if [ "$(uname -s)" = DragonFly ]; then
+		patch -f -s -p1 -d Utilities/cmlibuv < "$GITHUB_WORKSPACE/ci/upstream-probe/libuv/0001-unix-use-fork-instead-of-posix_spawn-on-DragonFly.patch" && echo "RESULT $1 cmlibuv-fork applied" || echo "RESULT $1 cmlibuv-fork FAILED"
+	fi
 	./bootstrap --parallel=4 $BOPT > bootstrap.log 2>&1; r=$?
 	echo "RESULT $1 bootstrap rc=$r"
 	grep -m3 -E "SA_RESETHAND|unknown to CMake|System is unknown|Undefined symbol|undefined reference" bootstrap.log | sed "s/^/RESULT $1 bootstrap: /"

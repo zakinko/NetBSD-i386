@@ -12,9 +12,22 @@ jobs:
   probe:
     runs-on: ubuntu-latest
     timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [midnightbsd, freebsd]
     steps:
       - uses: actions/checkout@v4
-      - uses: vmactions/midnightbsd-vm@v1
+      - name: FreeBSD
+        if: matrix.os == 'freebsd'
+        uses: vmactions/freebsd-vm@v1
+        with:
+          envs: 'GITHUB_WORKSPACE'
+          prepare: pkg install -y gmake curl pkgconf libffi
+          run: sh "$GITHUB_WORKSPACE/ci/upstream-probe/cpython.sh" ${{ inputs.rev }}
+      - name: MidnightBSD
+        if: matrix.os == 'midnightbsd'
+        uses: vmactions/midnightbsd-vm@v1
         with:
           envs: 'GITHUB_WORKSPACE'
           prepare: for p in gmake curl pkgconf libffi; do mport install $p || true; done
