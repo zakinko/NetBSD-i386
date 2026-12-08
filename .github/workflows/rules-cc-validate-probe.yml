@@ -1,0 +1,33 @@
+# rules_cc#997 の validate_static_library を旧と新で比べる。dispatch だけ。
+name: rules-cc-validate-probe
+on:
+  workflow_dispatch:
+concurrency:
+  group: rules-cc-validate-probe-${{ github.run_id }}
+jobs:
+  probe:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [openbsd, freebsd, netbsd, ubuntu]
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - if: matrix.os == 'ubuntu'
+        run: sh ci/rules_cc-validate/probe.sh
+      - if: matrix.os == 'openbsd'
+        uses: vmactions/openbsd-vm@v1
+        with:
+          envs: 'GITHUB_WORKSPACE'
+          run: sh "$GITHUB_WORKSPACE/ci/rules_cc-validate/probe.sh"
+      - if: matrix.os == 'freebsd'
+        uses: vmactions/freebsd-vm@v1
+        with:
+          envs: 'GITHUB_WORKSPACE'
+          run: sh "$GITHUB_WORKSPACE/ci/rules_cc-validate/probe.sh"
+      - if: matrix.os == 'netbsd'
+        uses: vmactions/netbsd-vm@v1
+        with:
+          envs: 'GITHUB_WORKSPACE'
+          run: sh "$GITHUB_WORKSPACE/ci/rules_cc-validate/probe.sh"
