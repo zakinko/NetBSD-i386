@@ -20,14 +20,25 @@ project(p C)
 find_library(M_LIB m)
 message(STATUS "probe: CMAKE_SYSTEM_NAME=${CMAKE_SYSTEM_NAME} BSD=${BSD} CMAKE_HOST_BSD=${CMAKE_HOST_BSD} M_LIB=${M_LIB} SHLIB_FLAG=${CMAKE_SHARED_LIBRARY_CREATE_C_FLAGS}")
 C
+# DragonFly: 箱の libuv は libc の posix_spawn の不具合 (SETSIGDEF と signal 128) を踏み、
+# bootstrap が子を起こせない。DragonFlyBSD/DragonFlyBSD#83 の直しを当てた posix_spawn.c を
+# 共有ライブラリにして前と後の両方で LD_PRELOAD し、CMake の当て物だけの差を見る。
+PRELOAD=
+if [ "$(uname -s)" = DragonFly ]; then
+	G=https://raw.githubusercontent.com/DragonFlyBSD/DragonFlyBSD/9845348088/lib/libc
+	mkdir -p "$W/ps/lib/libc/gen" && (
+		cd "$W/ps" &&
+		fetch -q -o lib/libc/gen/posix_spawn.c $G/gen/posix_spawn.c &&
+		for f in namespace.h un-namespace.h libc_private.h; do fetch -q -o $f $G/include/$f || exit 1; done &&
+		patch -f -s -p1 < "$GITHUB_WORKSPACE/ci/upstream-probe/df-libc-posix_spawn.patch" &&
+		cc -I. -shared -fPIC -o libps.so lib/libc/gen/posix_spawn.c "$GITHUB_WORKSPACE/ci/upstream-probe/df-execvpe-path.c"
+	) && PRELOAD=$W/ps/libps.so
+	echo "RESULT preload: ${PRELOAD:-FAILED}"
+	[ -n "$PRELOAD" ] && export LD_PRELOAD=$PRELOAD
+fi
 run() {
 	d=$W/$1; mkdir -p "$d"; tar -xzf c.tgz -C "$d" --strip-components 1; cd "$d" || return
 	[ "$1" = after ] && for p in "$P"/*.patch; do patch -f -s -p1 < "$p" || echo "RESULT $1 patch-failed $p"; done
-	# DragonFly: 同梱の libuv は libc の posix_spawn の不具合 (SETSIGDEF と signal 128) を踏む。
-	# 前と後の両方に libuv 側の手当てを当て、CMake の当て物だけの差を見る。
-	if [ "$(uname -s)" = DragonFly ]; then
-		patch -f -s -p1 -d Utilities/cmlibuv < "$GITHUB_WORKSPACE/ci/upstream-probe/libuv/0001-unix-use-fork-instead-of-posix_spawn-on-DragonFly.patch" && echo "RESULT $1 cmlibuv-fork applied" || echo "RESULT $1 cmlibuv-fork FAILED"
-	fi
 	./bootstrap --parallel=4 $BOPT > bootstrap.log 2>&1; r=$?
 	echo "RESULT $1 bootstrap rc=$r"
 	grep -m3 -E "SA_RESETHAND|unknown to CMake|System is unknown|Undefined symbol|undefined reference" bootstrap.log | sed "s/^/RESULT $1 bootstrap: /"
@@ -36,7 +47,7 @@ run() {
 	echo "RESULT $1 build rc=$r"; [ $r -eq 0 ] || { tail -15 build.log; cd "$W"; return; }
 	rm -rf "$W/pb-$1"; ./bin/cmake -S "$W/proj" -B "$W/pb-$1" 2>&1 | grep -E "probe:|unknown|Warning" | sed "s/^/RESULT $1 project: /"
 	if [ "$1" = after ]; then
-		./bin/ctest -j4 -R '^(CMakeLib\.|kwsys\.|RunCMake\.(CommandLine|install|find_library|Platform))' > ctest.log 2>&1
+		./bin/ctest -j4 -R '^(CMakeLib\.|kwsys\.|RunCMake\.(CommandLine|install|find_library|Platform|file-GET_RUNTIME_DEPENDENCIES))' > ctest.log 2>&1
 		echo "RESULT $1 ctest rc=$?"; grep -E "tests passed|tests failed|\*\*\*Failed|Not Run|Timeout" ctest.log | head -20; ./bin/ctest --rerun-failed --output-on-failure 2>&1 | grep -iE "error|fail|expect|actual|unexpected" | head -60 | sed "s/^/RESULT $1 ctfail: /"
 	fi
 	cd "$W"
