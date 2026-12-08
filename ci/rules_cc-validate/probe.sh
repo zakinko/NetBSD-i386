@@ -13,6 +13,7 @@ gen() { # gen file prefix count extra
   [ -n "${4:-}" ] && echo "$4" >> "$1.c"
   $CC -c -o "$1.o" "$1.c" || exit 1
 }
+echo "head -c: $(echo x | head -c 1 2>&1)"
 gen sa sa 10;  gen sb sb 10
 gen sd sd 10 'int dup(void){return 1;}'; gen se se 10 'int dup(void){return 2;}'
 gen ba ba 20000 'int dup(void){return 1;}'; gen bb bb 20000 'int dup(void){return 2;}'
@@ -26,7 +27,7 @@ for v in old new; do
     want=1; [ $a = clean ] && want=0
     ok=ok; [ $rc = $want ] || ok=WRONG
     [ $v = new ] && [ $ok = WRONG ] && fail=1
-    echo "$v $a rc=$rc want=$want $ok touched=$([ -e out.$v.$a ] && echo y || echo n) leftover=$(ls out.$v.$a.* 2>/dev/null | wc -l | tr -d ' ') $(head -c 300 log | tr '\n' '|')"
+    echo "$v $a rc=$rc want=$want $ok touched=$([ -e out.$v.$a ] && echo y || echo n) leftover=$(ls out.$v.$a.* 2>/dev/null | wc -l | tr -d ' ') $(dd if=log bs=300 count=1 2>/dev/null | tr '\n' '|')"
   done
 done
 exit $fail
