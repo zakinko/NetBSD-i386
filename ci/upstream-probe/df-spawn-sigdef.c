@@ -7,7 +7,7 @@
 #include <sys/wait.h>
 extern char **environ;
 static void
-try(const char *what, int drop_max)
+try(const char *what, int drop_max, int drop_thr)
 {
 	posix_spawnattr_t a;
 	sigset_t all;
@@ -18,6 +18,8 @@ try(const char *what, int drop_max)
 	sigfillset(&all);
 	if (drop_max)
 		sigdelset(&all, _SIG_MAXSIG);
+	if (drop_thr)
+		sigdelset(&all, SIGTHR);
 	posix_spawnattr_init(&a);
 	posix_spawnattr_setsigdefault(&a, &all);
 	posix_spawnattr_setflags(&a, POSIX_SPAWN_SETSIGDEF);
@@ -39,7 +41,8 @@ main(void)
 	r2 = sigaction(_SIG_MAXSIG - 1, &sa, NULL);
 	printf("RESULT _SIG_MAXSIG=%d sigaction(max)=%d errno=%d sigaction(max-1)=%d\n",
 	    _SIG_MAXSIG, r1, e1, r2);
-	try("full set", 0);
-	try("full set without _SIG_MAXSIG", 1);
+	try("full set", 0, 0);
+	try("full set without _SIG_MAXSIG", 1, 0);
+	try("full set without _SIG_MAXSIG and SIGTHR", 1, 1);
 	return 0;
 }
