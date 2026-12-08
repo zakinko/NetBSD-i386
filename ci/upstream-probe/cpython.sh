@@ -19,9 +19,9 @@ run() {
 	grep -m5 -E "undefined symbol|Error|failed to build|Failed to build" build.log | sed "s/^/RESULT $1 build: /"
 	grep -A3 -E "^The necessary bits|^Following modules built successfully but were removed|^Failed to build these modules|could not be imported" build.log | head -12
 	if [ "$1" = after ] && [ -x ./python ]; then
-		LD_LIBRARY_PATH=. ./python -c 'import sys, sysconfig, ctypes, _testcapi; print("python ok", sys.version.split()[0], sys.platform, sysconfig.get_config_var("LDSHARED"))' 2>&1 | sed "s/^/RESULT $1 run: /"
+		LD_LIBRARY_PATH=. ./python -c 'import sys, sysconfig, ctypes; print("python ok", sys.version.split()[0], sys.platform, sysconfig.get_config_var("LDSHARED"))' 2>&1 | sed "s/^/RESULT $1 run: /"
 		LD_LIBRARY_PATH=. ./python -m test -j4 --timeout 900 test_sysconfig test_ctypes test_capi test_embed test_import test_os test_subprocess test_distutils test_build_details > test.log 2>&1
-		echo "RESULT $1 tests rc=$?"; grep -E "^(Total tests|Result|== Tests result|[0-9]+ tests? (OK|failed|skipped))|failed:|^ +test_" test.log | tail -15
+		echo "RESULT $1 tests rc=$?"; grep -E "^(Total tests|.*(skipped|failed|ERROR|FAIL))|^(Total tests|Result|== Tests result|[0-9]+ tests? (OK|failed|skipped))|failed:|^ +test_" test.log | tail -15
 	fi
 	cd "$W"
 }

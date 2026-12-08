@@ -33,7 +33,7 @@ run() {	# $1=before|after  $2=cmake|autotools
 	[ $rc -eq 0 ] || { tail -15 "$d"/build*.log "$d"/configure.log | grep -v '^$' | tail -25; cd "$W"; return; }
 	for t in $SPAWN; do
 		out=$($T "$t" 2>&1); r=$?
-		echo "RESULT $1 $2 test $t rc=$r $(echo "$out" | grep -m1 -i 'not ok\|assert\|error\|ok ' )"
+		echo "RESULT $1 $2 test $t rc=$r"; echo "$out" | head -8 | sed "s/^/RESULT $1 $2 out: /"
 	done
 	if [ "$1" = after ] && [ "$3" = full ]; then
 		$T > full.log 2>&1; r=$?
