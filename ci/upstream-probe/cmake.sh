@@ -44,7 +44,8 @@ run() {
 	echo "RESULT $1 bootstrap rc=$r"
 	grep -m3 -E "SA_RESETHAND|unknown to CMake|System is unknown|Undefined symbol|undefined reference" bootstrap.log | sed "s/^/RESULT $1 bootstrap: /"
 	[ $r -eq 0 ] || { grep -B3 -A12 "CMake Error" bootstrap.log | head -60 | sed "s/^/RESULT $1 bserr: /"; cd "$W"; return; }
-	gmake -j4 > build.log 2>&1 || make -j4 > build.log 2>&1; r=$?
+	gmake -j4 > build.log 2>&1; r=$?
+	[ $r -eq 0 ] || grep -m8 -E 'error|Error' build.log | sed "s/^/RESULT $1 gmake-err: /"
 	echo "RESULT $1 build rc=$r"; [ $r -eq 0 ] || { tail -15 build.log; cd "$W"; return; }
 	rm -rf "$W/pb-$1"; ./bin/cmake -S "$W/proj" -B "$W/pb-$1" 2>&1 | grep -E "probe:|unknown|Warning" | sed "s/^/RESULT $1 project: /"
 	if [ "$1" != before ]; then
@@ -53,8 +54,8 @@ run() {
 		grep -E "\*\*\*Failed|Not Run|Timeout" ctest.log | sed "s/^/RESULT $1 selfail: /"
 		# 全試験。落ちた物の名前を全部出す (対照と突き合わせる)
 		./bin/ctest -j4 --timeout 600 > ctest-all.log 2>&1
-		echo "RESULT $1 ctest-all rc=$?"; grep -E "tests passed|tests failed" ctest-all.log | sed "s/^/RESULT $1 all: /"
-		sed -n '/The following tests FAILED/,$p' ctest-all.log | grep -E '^ +[0-9]+ - ' | sed "s/^/RESULT $1 allfail: /"
+		echo "RESULT $1 ctest-all rc=$?"; grep -E '\*\*\*(Failed|Exception)|Timeout' ctest-all.log | sed "s/^/RESULT $1 allfail2: /"; grep -E "tests passed|tests failed" ctest-all.log | sed "s/^/RESULT $1 all: /"
+		sed -n '/The following tests FAILED/,$p' ctest-all.log | grep -E '^[[:space:]]+[0-9]+ - ' | sed "s/^/RESULT $1 allfail: /"
 	fi
 	cd "$W"
 }
