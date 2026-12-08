@@ -19,7 +19,7 @@ run() {
 	grep "^osname=\|^libs=\|^shrpenv=\|^ccdlflags=" config.sh 2>/dev/null | sed "s/^/RESULT $1 config.sh: /"
 	make -j4 > build.log 2>&1; echo "RESULT $1 make rc=$?"; tail -5 build.log
 	make install > install.log 2>&1; echo "RESULT $1 install rc=$?"
-	out=$("$W/inst-$1/bin/perl" -e 'print "perl ok $^O $]\n"' 2>&1); echo "RESULT $1 installed perl: $out"
+	pb=$(ls "$W/inst-$1/bin/"perl5.* 2>/dev/null | head -1); echo "RESULT $1 perl binary: $pb"; out=$("${pb:-$W/inst-$1/bin/perl}" -e 'print "perl ok $^O $]\n"' 2>&1); echo "RESULT $1 installed perl: $out"
 	if [ "$1" = after ]; then
 		TEST_JOBS=4 make test > test.log 2>&1; r=$?
 		echo "RESULT $1 make test rc=$r"
