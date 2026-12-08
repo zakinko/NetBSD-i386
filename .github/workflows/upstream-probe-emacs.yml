@@ -1,0 +1,21 @@
+# 上流 emacs の MidnightBSD の当て物を、前と後で同じ job で建てる
+name: upstream-probe-emacs
+on:
+  workflow_dispatch:
+    inputs:
+      rev:
+        description: emacs の上流の commit
+        required: true
+concurrency:
+  group: upstream-probe-emacs-${{ github.run_id }}
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: vmactions/midnightbsd-vm@v1
+        with:
+          envs: 'GITHUB_WORKSPACE'
+          prepare: for p in gmake curl autoconf automake texinfo pkgconf gnutls; do mport install $p || true; done
+          run: sh "$GITHUB_WORKSPACE/ci/upstream-probe/emacs.sh" ${{ inputs.rev }}
