@@ -1,0 +1,35 @@
+From 9e2eb2803883e2b6db6b56b5dce4079ece53f466 Mon Sep 17 00:00:00 2001
+From: Showta Ishizaki <zakinko@snowrabbit.org>
+Date: Tue, 8 Dec 2026 14:49:45 +0900
+Subject: [PATCH 1/2] unix: use fork() instead of posix_spawn() on DragonFly
+
+DragonFly's posix_spawn() resets signals 1 to _SIG_MAXSIG inclusive
+when POSIX_SPAWN_SETSIGDEF is given, but its kernel accepts only
+signals below _SIG_MAXSIG (_SIG_VALID in sys/sys/signal.h). libuv
+passes a full set to posix_spawnattr_setsigdefault(), so sigaction()
+fails for the last signal and every uv_spawn() returns UV_EINVAL.
+
+Fall back to fork() there, as is already done on OpenBSD.
+---
+ src/unix/process.c | 5 +++++
+ 1 file changed, 5 insertions(+)
+
+diff --git a/src/unix/process.c b/src/unix/process.c
+index 6426a12c..35c8bd7b 100644
+--- a/src/unix/process.c
++++ b/src/unix/process.c
+@@ -505,6 +505,11 @@ static void uv__spawn_init_posix_spawn(void) {
+    * Unices in that it returns 0 instead of EACCES or ENOENT for paths
+    * that don't exist. See https://github.com/libuv/libuv/issues/5240.
+    */
++#elif defined(__DragonFly__)
++  /* Always use fork(). Its posix_spawn() resets signals 1 to _SIG_MAXSIG
++   * inclusive, but sigaction() rejects _SIG_MAXSIG itself, so the full set
++   * passed to posix_spawnattr_setsigdefault() fails every spawn with EINVAL.
++   */
+ #else
+ #if !defined(__linux__) && !defined(_AIX) && !defined(__PASE__)
+   posix_spawn_works = 1;
+-- 
+2.54.0 (Apple Git-157)
+

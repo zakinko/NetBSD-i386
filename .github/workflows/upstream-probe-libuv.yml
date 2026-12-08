@@ -1,0 +1,35 @@
+# 上流 libuv の当て物を、前と後で同じ job で建てて test を回す
+name: upstream-probe-libuv
+on:
+  workflow_dispatch:
+    inputs:
+      rev:
+        description: libuv の上流の commit
+        required: true
+concurrency:
+  group: upstream-probe-libuv-${{ github.run_id }}
+jobs:
+  probe:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [dragonflybsd, midnightbsd]
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - name: DragonFly
+        if: matrix.os == 'dragonflybsd'
+        uses: vmactions/dragonflybsd-vm@v1
+        with:
+          envs: 'GITHUB_WORKSPACE'
+          prepare: pkg install -y cmake curl
+          run: sh "$GITHUB_WORKSPACE/ci/upstream-probe/libuv.sh" ${{ inputs.rev }}
+      - name: MidnightBSD
+        if: matrix.os == 'midnightbsd'
+        uses: vmactions/midnightbsd-vm@v1
+        with:
+          envs: 'GITHUB_WORKSPACE'
+          prepare: |
+            for p in cmake autoconf automake libtool gmake curl; do mport install $p || true; done
+          run: sh "$GITHUB_WORKSPACE/ci/upstream-probe/libuv.sh" ${{ inputs.rev }}

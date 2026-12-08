@@ -1,0 +1,67 @@
+From f1c5850b902cf1ae7eadb45a47da963707f4f3ef Mon Sep 17 00:00:00 2001
+From: Showta Ishizaki <zakinko@snowrabbit.org>
+Date: Tue, 8 Dec 2026 14:49:45 +0900
+Subject: [PATCH 2/2] build: build MidnightBSD as FreeBSD
+
+MidnightBSD is derived from FreeBSD and uses the same sources, but
+neither build system knows its name, so freebsd.c, posix-hrtime.c,
+kqueue.c and the rest are left out and anything linking libuv fails
+on undefined symbols such as uv__hrtime.
+---
+ CMakeLists.txt | 10 +++++-----
+ configure.ac   |  2 +-
+ 2 files changed, 6 insertions(+), 6 deletions(-)
+
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index 73a12028..d5dde57b 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -303,19 +303,19 @@ if(APPLE OR CMAKE_SYSTEM_NAME MATCHES "Android|Linux")
+   list(APPEND uv_sources src/unix/proctitle.c)
+ endif()
+ 
+-if(CMAKE_SYSTEM_NAME MATCHES "DragonFly|FreeBSD")
++if(CMAKE_SYSTEM_NAME MATCHES "DragonFly|FreeBSD|MidnightBSD")
+   list(APPEND uv_sources src/unix/freebsd.c)
+ endif()
+ 
+-if(CMAKE_SYSTEM_NAME MATCHES "DragonFly|FreeBSD|NetBSD|OpenBSD")
++if(CMAKE_SYSTEM_NAME MATCHES "DragonFly|FreeBSD|MidnightBSD|NetBSD|OpenBSD")
+   list(APPEND uv_sources src/unix/posix-hrtime.c src/unix/bsd-proctitle.c)
+ endif()
+ 
+-if(APPLE OR CMAKE_SYSTEM_NAME MATCHES "DragonFly|FreeBSD|NetBSD|OpenBSD")
++if(APPLE OR CMAKE_SYSTEM_NAME MATCHES "DragonFly|FreeBSD|MidnightBSD|NetBSD|OpenBSD")
+   list(APPEND uv_sources src/unix/bsd-ifaddrs.c src/unix/kqueue.c)
+ endif()
+ 
+-if(CMAKE_SYSTEM_NAME MATCHES "FreeBSD")
++if(CMAKE_SYSTEM_NAME MATCHES "FreeBSD|MidnightBSD")
+   list(APPEND uv_sources src/unix/random-getrandom.c)
+ endif()
+ 
+@@ -454,7 +454,7 @@ if(CMAKE_SYSTEM_NAME STREQUAL "QNX")
+   list(APPEND uv_libraries socket)
+ endif()
+ 
+-if(APPLE OR CMAKE_SYSTEM_NAME MATCHES "DragonFly|FreeBSD|Linux|NetBSD|OpenBSD")
++if(APPLE OR CMAKE_SYSTEM_NAME MATCHES "DragonFly|FreeBSD|Linux|MidnightBSD|NetBSD|OpenBSD")
+   list(APPEND uv_test_libraries m util)
+ endif()
+ 
+diff --git a/configure.ac b/configure.ac
+index 22fe832b..e844bd06 100644
+--- a/configure.ac
++++ b/configure.ac
+@@ -62,7 +62,7 @@ AM_CONDITIONAL([ANDROID],  [AS_CASE([$host_os],[linux-android*],[true], [false])
+ AM_CONDITIONAL([CYGWIN],   [AS_CASE([$host_os],[cygwin*],       [true], [false])])
+ AM_CONDITIONAL([DARWIN],   [AS_CASE([$host_os],[darwin*],       [true], [false])])
+ AM_CONDITIONAL([DRAGONFLY],[AS_CASE([$host_os],[dragonfly*],    [true], [false])])
+-AM_CONDITIONAL([FREEBSD],  [AS_CASE([$host_os],[freebsd*],      [true], [false])])
++AM_CONDITIONAL([FREEBSD],  [AS_CASE([$host_os],[freebsd*|midnightbsd*], [true], [false])])
+ AM_CONDITIONAL([HAIKU],    [AS_CASE([$host_os],[haiku],         [true], [false])])
+ AM_CONDITIONAL([HURD],     [AS_CASE([$host_os],[gnu*],          [true], [false])])
+ AM_CONDITIONAL([LINUX],    [AS_CASE([$host_os],[linux*],        [true], [false])])
+-- 
+2.54.0 (Apple Git-157)
+
