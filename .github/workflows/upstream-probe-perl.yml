@@ -6,6 +6,9 @@ on:
       rev:
         description: perl5 の上流の commit
         required: true
+      script:
+        description: ci/upstream-probe の下の script
+        default: perl.sh
 concurrency:
   group: upstream-probe-perl-${{ github.run_id }}
 jobs:
@@ -18,4 +21,4 @@ jobs:
         with:
           envs: 'GITHUB_WORKSPACE'
           prepare: mport install curl || true
-          run: sh "$GITHUB_WORKSPACE/ci/upstream-probe/perl.sh" ${{ inputs.rev }}
+          run: sh "$GITHUB_WORKSPACE/ci/upstream-probe/${{ inputs.script }}" ${{ inputs.rev }}
