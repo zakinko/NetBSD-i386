@@ -12,6 +12,9 @@ on:
       runners:
         description: 'runner の組 (JSON の配列)'
         default: '["ubuntu-24.04-arm"]'
+      extra:
+        description: 'compile.sh の EXTRA_BAZEL_ARGS に足すもの'
+        default: ''
       fix_ref:
         description: 'zakinko/bazel の branch。空なら当てない'
         default: ''
@@ -76,7 +79,7 @@ jobs:
           mkdir jdk && tar -C jdk --strip-components=1 -xzf jdk.tgz
           export JAVA_HOME=$PWD/jdk; "$JAVA_HOME/bin/java" -version
           cd d
-          env EXTRA_BAZEL_ARGS="--tool_java_runtime_version=local_jdk" bash ./compile.sh > ../compile.log 2>&1; echo "compile.sh rc=$?"
+          env EXTRA_BAZEL_ARGS="--tool_java_runtime_version=local_jdk ${{ inputs.extra }}" bash ./compile.sh > ../compile.log 2>&1; echo "compile.sh rc=$?"
           tail -5 ../compile.log
           ls -la output/bazel
           mkdir ../w && cd ../w && : > MODULE.bazel
@@ -84,11 +87,15 @@ jobs:
           ../d/output/bazel --output_user_root=/tmp/bou build //:g; echo "bazel build rc=$?"
           cat bazel-bin/g.txt || true
           ../d/output/bazel --output_user_root=/tmp/bou shutdown || true
-          for f in $(find /tmp/bou /tmp -name librust_ffi.so 2>/dev/null | sort -u); do echo "== $f"; readelf --dyn-syms -W "$f" | grep -E 'UND.*__aarch64' || echo "no undefined __aarch64"; done
+          for f in $(find /tmp/bou /tmp -name librust_ffi.so 2>/dev/null | sort -u); do echo "== $f"; readelf --dyn-syms -W "$f" | grep -E 'UND.*__aarch64' || echo "no undefined __aarch64"; nm "$f" | grep -E ' [tT] __aarch64_' | head -20; done
+          grep -n 'rust_ffi_umbrella\|librust_ffi\.so' ../compile.log | grep -E '"(cc|gcc|/usr/bin/gcc)"|-nodefaultlibs' | tail -2 > ../linkline.txt || true
+          tr ' ' '\n' < ../linkline.txt | grep -nE '\.a"$|-l|compiler_builtins|nodefaultlibs|-shared|whole-archive' > ../linkline-short.txt || true
+          gzip -k ../compile.log
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: ${{ inputs.phase }}-${{ matrix.runner }}${{ inputs.fix_ref != '' && '-fix' || '' }}
           path: |
             *.log
+            *.txt
             fix.diff
