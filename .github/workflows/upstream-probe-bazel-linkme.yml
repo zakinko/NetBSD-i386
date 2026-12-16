@@ -4,15 +4,19 @@
 name: upstream-probe-bazel-linkme
 on:
   workflow_dispatch:
+    inputs:
+      which:
+        description: 'distfile の組 (JSON の配列)'
+        default: '["before","after"]'
 concurrency:
-  group: upstream-probe-bazel-linkme-${{ github.ref }}
+  group: upstream-probe-bazel-linkme-${{ github.ref }}-${{ inputs.which }}
   cancel-in-progress: true
 jobs:
   boot:
     strategy:
       fail-fast: false
       matrix:
-        which: [before, after]
+        which: ${{ fromJSON(inputs.which) }}
     runs-on: ubuntu-latest
     timeout-minutes: 240
     steps:
