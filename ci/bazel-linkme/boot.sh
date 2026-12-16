@@ -8,7 +8,9 @@ R=$HOME/boot-$d
 rm -rf $R && mkdir -p $R && cd $R || exit 1
 sha1 $Z
 unzip -q $Z || exit 1
-patch -p1 -f -s < $W/ci/bazel-linkme/netbsd-host.diff || { echo "netbsd-host.diff did not apply"; exit 1; }
+P=$W/ci/bazel-linkme/host-$d.diff; [ -f $P ] || P=$W/ci/bazel-linkme/netbsd-host.diff
+echo "host patch: $P"
+patch -p1 -f -s < $P || { echo "$P did not apply"; exit 1; }
 JAVA_HOME=/usr/pkg/java/openjdk25; export JAVA_HOME
 PATH=$JAVA_HOME/bin:/usr/pkg/bin:/usr/bin:/bin:/usr/sbin:/sbin; export PATH
 RUSTC=/usr/pkg/bin/rustc; CARGO=/usr/pkg/bin/cargo; export RUSTC CARGO
