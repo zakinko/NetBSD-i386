@@ -1,5 +1,5 @@
 #!/bin/sh
-# linkme (dtolnay/linkme 2a63c08) を DragonFly で、直す前 (before) と
+# linkme (dtolnay/linkme b1f3d5a) を DragonFly で、直す前 (before) と
 # NetBSD/DragonFly を足した後 (after) で測る。ld は base の ld.bfd・ld.gold と、
 # pkg の llvm が入れば lld。二 crate (lib が宣言、bin が要素を足す) も。
 set -u
@@ -18,7 +18,7 @@ echo "RESULT lld=$LLD clang=$CLANG"
 [ -n "$LLD" ] && $LLD --version | sed 's/^/RESULT lld: /'
 
 git clone -q https://github.com/dtolnay/linkme.git src || exit 1
-cd src && git checkout -q 2a63c08 && git log -1 --format='RESULT linkme %h %s' && cd ..
+cd src && git checkout -q b1f3d5a && git log -1 --format='RESULT linkme %h %s' && cd ..
 
 # 各 linker の RUSTFLAGS
 lflags() {
