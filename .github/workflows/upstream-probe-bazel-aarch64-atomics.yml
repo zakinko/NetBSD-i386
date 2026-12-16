@@ -22,7 +22,48 @@ concurrency:
   group: upstream-probe-bazel-aarch64-atomics-${{ inputs.phase }}-${{ inputs.runners }}-${{ inputs.fix_ref }}
   cancel-in-progress: true
 jobs:
+  mac:
+    if: inputs.phase == 'mac'
+    runs-on: macos-15
+    timeout-minutes: 150
+    steps:
+      - name: boot
+        shell: bash
+        run: |
+          set +e; exec > >(tee boot.log) 2>&1
+          curl -sSf https://sh.rustup.rs | sh -s -- -y -q --profile minimal --default-toolchain 1.96.1
+          . "$HOME/.cargo/env"; rustc -vV; cc --version | head -1
+          curl -sSfL -o jdk.tgz "https://api.adoptium.net/v3/binary/latest/25/ga/mac/aarch64/jdk/hotspot/normal/eclipse"
+          mkdir jdk && tar -C jdk --strip-components=1 -xzf jdk.tgz
+          export JAVA_HOME=$PWD/jdk/Contents/Home; "$JAVA_HOME/bin/java" -version
+          curl -sSfL -o d.zip https://github.com/zakinko/NetBSD-i386/releases/download/probe-bazel-linkme/bazel-distfile-after-bazellib.zip
+          shasum d.zip; mkdir d; (cd d && unzip -q ../d.zip)
+          if [ -n "${{ inputs.fix_ref }}" ]; then
+            git clone -q --filter=blob:none -b "${{ inputs.fix_ref }}" https://github.com/zakinko/bazel.git b
+            git -C b log -1 --format='%H %s'
+            git -C b show --format= HEAD > fix.diff; (cd d && patch -p1 < ../fix.diff)
+          fi
+          cd d
+          env EXTRA_BAZEL_ARGS="--tool_java_runtime_version=local_jdk ${{ inputs.extra }}" bash ./compile.sh > ../compile.log 2>&1; echo "compile.sh rc=$?"
+          tail -5 ../compile.log
+          ls -la output/bazel
+          mkdir ../w && cd ../w && : > MODULE.bazel
+          printf 'genrule(name = "g", outs = ["g.txt"], cmd = "echo genrule-ok > $@")\n' > BUILD
+          ../d/output/bazel --output_user_root=/tmp/bou build //:g; echo "bazel build rc=$?"
+          cat bazel-bin/g.txt
+          ../d/output/bazel --output_user_root=/tmp/bou shutdown
+          grep 'rust_ffi_umbrella\|librust_ffi\.dylib' ../compile.log | grep -E '"cc"|nodefaultlibs' | tail -1 > ../linkline.txt
+          gzip -k ../compile.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: mac${{ inputs.fix_ref != '' && '-fix' || '' }}
+          path: |
+            *.log
+            *.txt
+            fix.diff
   run:
+    if: inputs.phase != 'mac'
     strategy:
       fail-fast: false
       matrix:
