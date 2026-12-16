@@ -1,0 +1,19 @@
+# linkme の distributed_slice が DragonFly で動くかを、直す前と後で測る。dispatch だけ。
+name: upstream-probe-linkme
+on:
+  workflow_dispatch:
+concurrency:
+  group: upstream-probe-linkme-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: vmactions/dragonflybsd-vm@v1
+        with:
+          envs: 'GITHUB_WORKSPACE'
+          run: |
+            uname -a
+            sh "$GITHUB_WORKSPACE/ci/upstream-probe/linkme.sh"
