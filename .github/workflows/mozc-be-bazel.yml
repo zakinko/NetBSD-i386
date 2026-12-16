@@ -13,7 +13,7 @@ on:
   workflow_dispatch:
     inputs:
       mozc_ref:
-        description: 'zakinko/mozc の組む枝'
+        description: 'zakinko/mozc の組む枝か commit の sha'
         type: string
         default: 'big-endian-v2'
       arch:
@@ -44,7 +44,10 @@ jobs:
     steps:
       - name: mozc の木
         run: |
-          git clone -q --depth 1 -b "$REF" https://github.com/zakinko/mozc.git mozc
+          # REF は枝の名前か commit の sha。
+          git init -q mozc
+          git -C mozc fetch -q --depth 1 https://github.com/zakinko/mozc.git "$REF"
+          git -C mozc checkout -q FETCH_HEAD
           git -C mozc log -1 --format='%H %s'
           if [ "$ARCH" = s390x ]; then
             git clone -q --depth 1 -b be-harness https://github.com/zakinko/mozc.git harness
