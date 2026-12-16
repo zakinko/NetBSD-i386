@@ -1,0 +1,74 @@
+# bazel の source bootstrap で出来る librust_ffi.so が aarch64 Linux で
+# __aarch64_cas8_rel を未定義のまま持つ件を、debian:13 の上で測る。dispatch だけ。
+# distfile は release probe-bazel-linkme の asset。直しは zakinko/bazel の fix_ref の
+# 先頭 commit を distfile に当てる。
+name: upstream-probe-bazel-aarch64-atomics
+on:
+  workflow_dispatch:
+    inputs:
+      phase:
+        description: 'probe (build_rust_ffi.sh だけ) か boot (compile.sh と genrule)'
+        default: probe
+      runners:
+        description: 'runner の組 (JSON の配列)'
+        default: '["ubuntu-24.04-arm"]'
+      fix_ref:
+        description: 'zakinko/bazel の branch。空なら当てない'
+        default: ''
+concurrency:
+  group: upstream-probe-bazel-aarch64-atomics-${{ inputs.phase }}-${{ inputs.runners }}-${{ inputs.fix_ref }}
+  cancel-in-progress: true
+jobs:
+  run:
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: ${{ fromJSON(inputs.runners) }}
+    runs-on: ${{ matrix.runner }}
+    container: debian:13
+    timeout-minutes: 120
+    steps:
+      - name: tools
+        run: |
+          apt-get update -qq
+          apt-get install -y -qq build-essential binutils curl ca-certificates unzip zip python3 git patch >/dev/null
+          curl -sSf https://sh.rustup.rs | sh -s -- -y -q --profile minimal --default-toolchain 1.96.1
+          . "$HOME/.cargo/env"; rustc -vV; gcc --version | head -1
+          gcc -Q --help=target | grep -i outline || true
+      - name: distfile
+        run: |
+          curl -sSfL -o d.zip https://github.com/zakinko/NetBSD-i386/releases/download/probe-bazel-linkme/bazel-distfile-after-bazellib.zip
+          sha1sum d.zip; mkdir d; cd d; unzip -q ../d.zip
+      - name: fix
+        if: inputs.fix_ref != ''
+        run: |
+          git clone -q --filter=blob:none -b "${{ inputs.fix_ref }}" https://github.com/zakinko/bazel.git b
+          git -C b log -1 --format='%H %s'
+          git -C b show --format= HEAD > fix.diff; cat fix.diff
+          cd d && patch -p1 < ../fix.diff
+      - name: probe
+        if: inputs.phase == 'probe'
+        shell: bash
+        run: |
+          . "$HOME/.cargo/env"
+          exec > >(tee probe.log) 2>&1
+          cd d
+          sed -i 's/^trap .rm -rf.*EXIT$/echo "TMPDIR_RS=${TMPDIR_RS}"/' scripts/bootstrap/build_rust_ffi.sh
+          sed -i 's/^rustflags=()$/rustflags=(--print=link-args)/' scripts/bootstrap/build_rust_ffi.sh
+          CARGO_TERM_VERBOSE=true bash scripts/bootstrap/build_rust_ffi.sh linux /tmp/rf.so > ../ffi.log 2>&1; echo "build_rust_ffi rc=$?"
+          T=$(sed -n 's/^TMPDIR_RS=//p' ../ffi.log)
+          echo "== undefined __aarch64 in librust_ffi"; readelf --dyn-syms -W /tmp/rf.so | grep -E 'UND.*__aarch64' || echo none
+          echo "== NEEDED"; readelf -d /tmp/rf.so | grep NEEDED
+          echo "== cc objects referencing __aarch64"
+          i=0; while read -r s; do [ -n "$s" ] || continue; u=$(nm -u "$T/cc_obj/c_$i.o" | grep __aarch64 | awk '{print $2}' | tr '\n' ' '); [ -n "$u" ] && echo "c_$i.o $s: $u"; i=$((i+1)); done < "$T/ws/cc/srcs.txt"
+          echo "== link line of the cdylib"; grep -E '^(LC_ALL|"cc"|cc ).*rust_ffi_umbrella' ../ffi.log | tail -1 | tr ' ' '\n' | grep -nE 'bootstrap_cc|gcc|nodefaultlibs|compiler_builtins|-shared|^"-l' || true
+          echo "== libgcc"; G=$(gcc -print-libgcc-file-name); echo "$G"; nm "$G" 2>/dev/null | grep -E ' T __aarch64_cas8_rel' ; nm -D "$(gcc -print-file-name=libgcc_s.so.1)" | grep -c __aarch64 || true
+          echo "== compiler_builtins"; for r in "$(rustc --print sysroot)"/lib/rustlib/*/lib/libcompiler_builtins-*.rlib; do echo "$r"; nm "$r" 2>/dev/null | grep -E '__aarch64_cas8_rel' ; done
+          echo "== in cdylib (local)"; nm /tmp/rf.so | grep -E '__aarch64_(cas8|ldadd8)' || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ${{ inputs.phase }}-${{ matrix.runner }}${{ inputs.fix_ref != '' && '-fix' || '' }}
+          path: |
+            *.log
+            fix.diff
