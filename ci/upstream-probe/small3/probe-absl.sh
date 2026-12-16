@@ -13,9 +13,11 @@ W=$HOME/small3
 mkdir -p "$W" && cd "$W" || exit 1
 
 uname -a
-c++ --version 2>&1 | head -2
+CXX=${CXX:-c++}
+echo "CXX=$CXX"
+$CXX --version 2>&1 | head -2
 echo "== predefined BSD macros"
-c++ -dM -E -x c++ /dev/null | grep -iE 'bsd|dragon|midnight' | sort
+$CXX -dM -E -x c++ /dev/null | grep -iE 'bsd|dragon|midnight' | sort
 
 get() {
 	if command -v fetch >/dev/null 2>&1; then fetch -q -o "$2" "$1"
@@ -32,7 +34,7 @@ prep() {	# prep <name> <tgz> [diff]
 	fi
 }
 tu() {		# tu <dir>
-	(cd "$1" && c++ -std=c++17 -I. -c \
+	(cd "$1" && $CXX -std=c++17 -I. -c \
 	    absl/time/internal/cctz/src/time_zone_format.cc -o /dev/null) \
 	    > "$1.tu.log" 2>&1
 	echo "TU $1 rc=$?"
