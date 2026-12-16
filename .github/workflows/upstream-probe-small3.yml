@@ -1,31 +1,40 @@
 # abseil の cctz の _XOPEN_SOURCE を MidnightBSD と DragonFly で前後に建てる。dispatch だけ。
 # 材料は probe/small3 の枝の ci/upstream-probe/small3/ に置き、--ref で走らせる。
+# MidnightBSD は release ごとに、base の clang と mports の gcc の両方で訊く。
 name: upstream-probe-small3
 on:
   workflow_dispatch:
 concurrency:
   group: upstream-probe-small3-${{ github.run_id }}
 jobs:
-  probe:
+  midnightbsd:
     strategy:
       fail-fast: false
       matrix:
-        os: [midnightbsd, dragonflybsd]
+        release: ['4.0.5', '4.0.7']
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
-      - name: MidnightBSD
-        if: matrix.os == 'midnightbsd'
-        uses: vmactions/midnightbsd-vm@v1
+      - uses: vmactions/midnightbsd-vm@v1
+        with:
+          release: ${{ matrix.release }}
+          envs: 'GITHUB_WORKSPACE'
+          prepare: mport install gcc14 || mport install gcc13 || mport install gcc12 || true
+          run: |
+            sh "$GITHUB_WORKSPACE/ci/upstream-probe/small3/probe-absl.sh"
+            for g in g++14 g++13 g++12; do
+              command -v $g >/dev/null 2>&1 || continue
+              CXX=$g sh "$GITHUB_WORKSPACE/ci/upstream-probe/small3/probe-absl.sh"
+              break
+            done
+  dragonfly:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: vmactions/dragonflybsd-vm@v1
         with:
           envs: 'GITHUB_WORKSPACE'
-          prepare: mport install cmake || true
-          run: FULL=1 FULLSET="master-before master-after honest-after" sh "$GITHUB_WORKSPACE/ci/upstream-probe/small3/probe-absl.sh"
-      - name: DragonFly
-        if: matrix.os == 'dragonflybsd'
-        uses: vmactions/dragonflybsd-vm@v1
-        with:
-          envs: 'GITHUB_WORKSPACE'
-          prepare: pkg install -y cmake || true
-          run: FULL=1 FULLSET="honest-after" sh "$GITHUB_WORKSPACE/ci/upstream-probe/small3/probe-absl.sh"
+          prepare: pkg install -y gcc14
+          run: CXX=g++14 sh "$GITHUB_WORKSPACE/ci/upstream-probe/small3/probe-absl.sh"
