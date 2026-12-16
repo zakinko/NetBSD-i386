@@ -91,6 +91,16 @@ jobs:
             done
           done | tee ../../dataset.sha256
 
+      - name: 生成 tool と python が何の binary か
+        if: always()
+        working-directory: mozc/src
+        run: |
+          for d in bazel-out/*-exec*/bin; do
+            find "$d" -type f -perm -u+x \( -name 'gen_*' -o -name '*_main' -o -name 'protoc' \) | head -8
+          done | xargs -r file | sed 's/, BuildID.*//' | tee ../../exec-tools.txt
+          ob=$(bazel info output_base 2>/dev/null)
+          find "$ob/external" -maxdepth 4 -path '*python*' -name 'python3' -type f 2>/dev/null | head -3 | xargs -r file | sed 's/, BuildID.*//' | tee -a ../../exec-tools.txt
+
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -99,4 +109,5 @@ jobs:
             test.log
             dataset.log
             dataset.sha256
+            exec-tools.txt
           retention-days: 14
