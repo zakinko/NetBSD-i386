@@ -3,7 +3,8 @@
 #   前: 拡張 module が素の ld で link され落ちる  後: 建ち、関係する test を回す
 set -u
 REV=$1
-P=$GITHUB_WORKSPACE/ci/upstream-probe/cpython
+# 二つ目の引数は当て物の組 (3.14 などの backport)。無ければ main 向け
+P=$GITHUB_WORKSPACE/ci/upstream-probe/cpython${2:+-$2}
 W=/var/tmp/pyprobe; rm -rf "$W"; mkdir -p "$W"; cd "$W" || exit 1
 echo "### uname: $(uname -srm)"
 echo "### cc macros: $(printf '' | cc -dM -E - | grep -E '__(FreeBSD|MidnightBSD)__' | tr '\n' ' ')"

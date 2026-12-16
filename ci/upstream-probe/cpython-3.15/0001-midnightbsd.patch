@@ -1,0 +1,105 @@
+From f8cf3df6cdd62acdfc554768e871c55e25ae7ef5 Mon Sep 17 00:00:00 2001
+From: Showta Ishizaki <zakinko@snowrabbit.org>
+Date: Tue, 15 Dec 2026 23:33:33 +0900
+Subject: [PATCH] [3.15] gh-163360: Build shared objects on MidnightBSD as on
+ FreeBSD (GH-163361)
+
+(cherry picked from commit 241b647e951902237c766b4c345cfc9ed7f29e57)
+---
+ .../2026-12-08-22-55-11.gh-issue-163360.dTlzRg.rst        | 2 ++
+ configure                                                 | 8 ++++----
+ configure.ac                                              | 8 ++++----
+ 3 files changed, 10 insertions(+), 8 deletions(-)
+ create mode 100644 Misc/NEWS.d/next/Unsupported_platforms/2026-12-08-22-55-11.gh-issue-163360.dTlzRg.rst
+
+diff --git a/Misc/NEWS.d/next/Unsupported_platforms/2026-12-08-22-55-11.gh-issue-163360.dTlzRg.rst b/Misc/NEWS.d/next/Unsupported_platforms/2026-12-08-22-55-11.gh-issue-163360.dTlzRg.rst
+new file mode 100644
+index 0000000000..b9c93291e3
+--- /dev/null
++++ b/Misc/NEWS.d/next/Unsupported_platforms/2026-12-08-22-55-11.gh-issue-163360.dTlzRg.rst
+@@ -0,0 +1,2 @@
++Build shared objects on MidnightBSD the same way as on FreeBSD, so that
++extension modules link there.
+diff --git a/configure b/configure
+index b9d332feda..4229937327 100755
+--- a/configure
++++ b/configure
+@@ -7842,7 +7842,7 @@ printf "%s\n" "#define Py_ENABLE_SHARED 1" >>confdefs.h
+         PY3LIBRARY=libpython3.so
+       fi
+       ;;
+-    Linux*|GNU*|NetBSD*|FreeBSD*|DragonFly*|OpenBSD*|VxWorks*)
++    Linux*|GNU*|NetBSD*|FreeBSD*|DragonFly*|OpenBSD*|MidnightBSD*|VxWorks*)
+       LDLIBRARY='libpython$(LDVERSION).so'
+       BLDLIBRARY='-L. -lpython$(LDVERSION)'
+       RUNSHARED=LD_LIBRARY_PATH=`pwd`${LD_LIBRARY_PATH:+:${LD_LIBRARY_PATH}}
+@@ -14352,7 +14352,7 @@ then
+ 	Linux*|GNU*|QNX*|VxWorks*|Haiku*)
+ 		LDSHARED='$(CC) -shared'
+ 		LDCXXSHARED='$(CXX) -shared';;
+-	FreeBSD*)
++	FreeBSD*|MidnightBSD*)
+ 		if [ "`$CC -dM -E - </dev/null | grep __ELF__`" != "" ]
+ 		then
+ 			LDSHARED='$(CC) -shared'
+@@ -14442,7 +14442,7 @@ then :
+ 			CCSHARED="-fPIC"
+ 
+ fi;;
+-	FreeBSD*|NetBSD*|OpenBSD*|DragonFly*) CCSHARED="-fPIC";;
++	FreeBSD*|NetBSD*|OpenBSD*|DragonFly*|MidnightBSD*) CCSHARED="-fPIC";;
+ 	Haiku*) CCSHARED="-fPIC";;
+ 	OpenUNIX*|UnixWare*)
+ 		if test "$ac_cv_gcc_compat" = "yes"
+@@ -14505,7 +14505,7 @@ printf "%s\n" "#define THREAD_STACK_SIZE 0x$stack_size" >>confdefs.h
+ 	OpenUNIX*|UnixWare*) LINKFORSHARED="-Wl,-Bexport";;
+ 	SCO_SV*) LINKFORSHARED="-Wl,-Bexport";;
+ 	ReliantUNIX*) LINKFORSHARED="-W1 -Blargedynsym";;
+-	FreeBSD*|NetBSD*|OpenBSD*|DragonFly*)
++	FreeBSD*|NetBSD*|OpenBSD*|DragonFly*|MidnightBSD*)
+ 		if [ "`$CC -dM -E - </dev/null | grep __ELF__`" != "" ]
+ 		then
+ 			LINKFORSHARED="-Wl,--export-dynamic"
+diff --git a/configure.ac b/configure.ac
+index 6b98550245..c7ce20c821 100644
+--- a/configure.ac
++++ b/configure.ac
+@@ -1633,7 +1633,7 @@ if test $enable_shared = "yes"; then
+         PY3LIBRARY=libpython3.so
+       fi
+       ;;
+-    Linux*|GNU*|NetBSD*|FreeBSD*|DragonFly*|OpenBSD*|VxWorks*)
++    Linux*|GNU*|NetBSD*|FreeBSD*|DragonFly*|OpenBSD*|MidnightBSD*|VxWorks*)
+       LDLIBRARY='libpython$(LDVERSION).so'
+       BLDLIBRARY='-L. -lpython$(LDVERSION)'
+       RUNSHARED=LD_LIBRARY_PATH=`pwd`${LD_LIBRARY_PATH:+:${LD_LIBRARY_PATH}}
+@@ -3710,7 +3710,7 @@ then
+ 	Linux*|GNU*|QNX*|VxWorks*|Haiku*)
+ 		LDSHARED='$(CC) -shared'
+ 		LDCXXSHARED='$(CXX) -shared';;
+-	FreeBSD*)
++	FreeBSD*|MidnightBSD*)
+ 		if [[ "`$CC -dM -E - </dev/null | grep __ELF__`" != "" ]]
+ 		then
+ 			LDSHARED='$(CC) -shared'
+@@ -3793,7 +3793,7 @@ then
+ 		AS_VAR_IF([enable_wasm_dynamic_linking], [yes], [
+ 			CCSHARED="-fPIC"
+ 		]);;
+-	FreeBSD*|NetBSD*|OpenBSD*|DragonFly*) CCSHARED="-fPIC";;
++	FreeBSD*|NetBSD*|OpenBSD*|DragonFly*|MidnightBSD*) CCSHARED="-fPIC";;
+ 	Haiku*) CCSHARED="-fPIC";;
+ 	OpenUNIX*|UnixWare*)
+ 		if test "$ac_cv_gcc_compat" = "yes"
+@@ -3854,7 +3854,7 @@ then
+ 	OpenUNIX*|UnixWare*) LINKFORSHARED="-Wl,-Bexport";;
+ 	SCO_SV*) LINKFORSHARED="-Wl,-Bexport";;
+ 	ReliantUNIX*) LINKFORSHARED="-W1 -Blargedynsym";;
+-	FreeBSD*|NetBSD*|OpenBSD*|DragonFly*)
++	FreeBSD*|NetBSD*|OpenBSD*|DragonFly*|MidnightBSD*)
+ 		if [[ "`$CC -dM -E - </dev/null | grep __ELF__`" != "" ]]
+ 		then
+ 			LINKFORSHARED="-Wl,--export-dynamic"
+-- 
+2.54.0 (Apple Git-157)
+
