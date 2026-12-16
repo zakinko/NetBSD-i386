@@ -1,0 +1,99 @@
+# mozc を big endian (s390x) で Bazel で組み、単体試験を回す。
+#
+# s390x の Bazel の配布は無いので、x86_64 の runner で Bazel を動かし、
+# Debian の cross gcc で s390x 向けに組む。exec の platform も s390x に
+# するので、データの生成 tool も試験も binfmt の qemu-user で big endian
+# として走る。toolchain の定義は zakinko/mozc の be-harness の枝に置いた
+# 試験台で、上流に出す物ではない。arch=x86_64 は試験台を使わない対照。
+#
+# 手で押したときだけ走る。
+name: mozc-be-bazel
+
+on:
+  workflow_dispatch:
+    inputs:
+      mozc_ref:
+        description: 'zakinko/mozc の組む枝'
+        type: string
+        default: 'big-endian-v2'
+      arch:
+        description: 's390x (big endian) か x86_64 (対照)'
+        type: string
+        default: 's390x'
+      targets:
+        description: '回す試験の target'
+        type: string
+        default: '//base/... //storage/... //converter/... //dictionary/... //data_manager/... //rewriter/... //prediction/... //engine/... //session/...'
+
+concurrency:
+  group: mozc-be-bazel-${{ inputs.mozc_ref }}-${{ inputs.arch }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: ${{ inputs.arch }} ${{ inputs.mozc_ref }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 300
+    env:
+      REF: ${{ inputs.mozc_ref }}
+      ARCH: ${{ inputs.arch }}
+      TARGETS: ${{ inputs.targets }}
+    steps:
+      - name: mozc の木
+        run: |
+          git clone -q --depth 1 -b "$REF" https://github.com/zakinko/mozc.git mozc
+          git -C mozc log -1 --format='%H %s'
+          if [ "$ARCH" = s390x ]; then
+            git clone -q --depth 1 -b be-harness https://github.com/zakinko/mozc.git harness
+            cp -R harness/be_harness mozc/src/
+          fi
+
+      - name: cross gcc と qemu-user
+        if: inputs.arch == 's390x'
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq g++-s390x-linux-gnu qemu-user-static binfmt-support > /dev/null
+          cat /proc/sys/fs/binfmt_misc/qemu-s390x
+          s390x-linux-gnu-gcc --version | head -1
+
+      - name: 組んで試験を回す
+        working-directory: mozc/src
+        run: |
+          X=
+          if [ "$ARCH" = s390x ]; then
+            L=/usr/s390x-linux-gnu
+            X="--platforms=//be_harness:linux_s390x --host_platform=//be_harness:linux_s390x --extra_toolchains=//be_harness:s390x_toolchain --action_env=QEMU_LD_PREFIX=$L --host_action_env=QEMU_LD_PREFIX=$L --test_env=QEMU_LD_PREFIX=$L"
+          fi
+          echo "$X" > ../../flags
+          set +e
+          bazel test -c opt --keep_going --test_output=errors --test_summary=short $X $TARGETS > ../../test.log 2>&1
+          rc=$?
+          echo "rc=$rc" >> ../../test.log
+          tail -150 ../../test.log
+          exit $rc
+
+      - name: dataset の sha256 (生成 tool が host の endian に依らないか)
+        if: always()
+        working-directory: mozc/src
+        run: |
+          X=$(cat ../../flags)
+          bazel build -c opt $X //data_manager/oss:mozc_dataset_for_oss //data_manager/testing:mozc_dataset_for_testing > ../../dataset.log 2>&1
+          echo "rc=$?"; tail -20 ../../dataset.log
+          for t in //data_manager/oss:mozc_dataset_for_oss //data_manager/testing:mozc_dataset_for_testing; do
+            for f in $(bazel cquery -c opt $X --output=files "$t" 2>/dev/null); do
+              sha256sum "$f"
+            done
+          done | tee ../../dataset.sha256
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: mozc-be-bazel-${{ inputs.arch }}
+          path: |
+            test.log
+            dataset.log
+            dataset.sha256
+          retention-days: 14
