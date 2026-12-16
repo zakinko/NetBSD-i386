@@ -70,7 +70,7 @@ jobs:
         shell: bash
         run: |
           . "$HOME/.cargo/env"
-          exec > >(tee boot.log) 2>&1
+          set +e; exec > >(tee boot.log) 2>&1
           a=$(uname -m); [ "$a" = x86_64 ] && a=x64
           curl -sSfL -o jdk.tgz "https://api.adoptium.net/v3/binary/latest/25/ga/linux/$a/jdk/hotspot/normal/eclipse"
           mkdir jdk && tar -C jdk --strip-components=1 -xzf jdk.tgz
