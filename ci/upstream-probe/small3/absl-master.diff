@@ -1,0 +1,13 @@
+diff --git a/absl/time/internal/cctz/src/time_zone_format.cc b/absl/time/internal/cctz/src/time_zone_format.cc
+index 07e6375c..956335dd 100644
+--- a/absl/time/internal/cctz/src/time_zone_format.cc
++++ b/absl/time/internal/cctz/src/time_zone_format.cc
+@@ -22,7 +22,7 @@
+ 
+ #if HAS_STRPTIME
+ #if !defined(_XOPEN_SOURCE) && !defined(__FreeBSD__) && \
+-    !defined(__OpenBSD__) && !defined(__APPLE__)
++    !defined(__OpenBSD__) && !defined(__APPLE__) && !defined(__MidnightBSD__)
+ #define _XOPEN_SOURCE 500  // Exposes definitions for SUSv2 (UNIX 98).
+ #endif
+ #endif
