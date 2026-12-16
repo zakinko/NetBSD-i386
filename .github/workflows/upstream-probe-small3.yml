@@ -1,0 +1,31 @@
+# abseil の cctz の _XOPEN_SOURCE を MidnightBSD と DragonFly で前後に建てる。dispatch だけ。
+# 材料は probe/small3 の枝の ci/upstream-probe/small3/ に置き、--ref で走らせる。
+name: upstream-probe-small3
+on:
+  workflow_dispatch:
+concurrency:
+  group: upstream-probe-small3-${{ github.run_id }}
+jobs:
+  probe:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [midnightbsd, dragonflybsd]
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - name: MidnightBSD
+        if: matrix.os == 'midnightbsd'
+        uses: vmactions/midnightbsd-vm@v1
+        with:
+          envs: 'GITHUB_WORKSPACE'
+          prepare: mport install cmake || true
+          run: FULL=1 FULLSET="master-before master-after honest-after" sh "$GITHUB_WORKSPACE/ci/upstream-probe/small3/probe-absl.sh"
+      - name: DragonFly
+        if: matrix.os == 'dragonflybsd'
+        uses: vmactions/dragonflybsd-vm@v1
+        with:
+          envs: 'GITHUB_WORKSPACE'
+          prepare: pkg install -y cmake || true
+          run: FULL=1 FULLSET="honest-after" sh "$GITHUB_WORKSPACE/ci/upstream-probe/small3/probe-absl.sh"
