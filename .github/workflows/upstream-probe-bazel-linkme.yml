@@ -1,0 +1,39 @@
+# bazel master の bootstrap を linkme 0.3.40 への版上げの前と後で NetBSD 11.1 で測る。dispatch だけ。
+# openjdk25 は NetBSD 11.1 の binary package に無いので、techne で pkgsrc から建てた物の tar を使う。
+# distfile は release probe-bazel-linkme の asset、当て物と script は --ref の branch の ci/bazel-linkme。
+name: upstream-probe-bazel-linkme
+on:
+  workflow_dispatch:
+concurrency:
+  group: upstream-probe-bazel-linkme-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  boot:
+    strategy:
+      fail-fast: false
+      matrix:
+        which: [before, after]
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    steps:
+      - uses: actions/checkout@v4
+      - name: distfile
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release download probe-bazel-linkme -R "$GITHUB_REPOSITORY" -p "bazel-distfile-${{ matrix.which }}.zip" -p openjdk25-techne.tar.gz -D "$GITHUB_WORKSPACE" && sha1sum bazel-distfile-*.zip openjdk25-techne.tar.gz
+      - uses: vmactions/netbsd-vm@v1
+        with:
+          release: '11.1'
+          mem: 12288
+          envs: 'GITHUB_WORKSPACE'
+          prepare: |
+            /usr/sbin/pkg_add -U pkgin
+            pkgin -y install rust bash zip unzip python313 freetype2 fontconfig alsa-lib dejavu-ttf
+            tar -C / -xzf "$GITHUB_WORKSPACE/openjdk25-techne.tar.gz"
+            /usr/pkg/java/openjdk25/bin/java -version
+          run: sh "$GITHUB_WORKSPACE/ci/bazel-linkme/boot.sh" ${{ matrix.which }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: boot-${{ matrix.which }}-log
+          path: boot-${{ matrix.which }}.log
