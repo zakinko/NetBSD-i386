@@ -17,9 +17,9 @@ on:
         options: [freebsd, openbsd, both]
         default: freebsd
       before:
-        description: '直す前の google/mozc の commit'
+        description: '直す前の google/mozc の commit (fetch に渡すので 40 桁)'
         type: string
-        default: 'a8e9db8d5f'
+        default: 'a8e9db8d507b46a852ae043b49594e2d2b12a259'
       after:
         description: '直した後の zakinko/mozc の commit か枝'
         type: string
