@@ -68,3 +68,28 @@ for v in before after; do
 done
 kill $pid; wait $pid || true
 uname -a; . /etc/os-release; echo "$PRETTY_NAME"
+
+echo "===== warnings, unix_ipc.cc before and after (line numbers stripped)"
+sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq g++ clang libabsl-dev protobuf-compiler libprotobuf-dev > apt.log 2>&1 || tail -5 apt.log
+g++ --version | head -1; clang++ --version | head -1
+mkdir -p gen; (cd mozc/src && protoc --cpp_out=../../gen ipc/ipc.proto)
+git -C mozc show $base:src/ipc/unix_ipc.cc > unix_ipc.before.cc
+inc="-I$PWD/mozc/src -I$PWD/gen"
+for v in before after; do
+  mkdir -p t-$v/ipc
+  if [ $v = before ]; then cp unix_ipc.before.cc t-$v/ipc/unix_ipc.cc; else cp mozc/src/ipc/unix_ipc.cc t-$v/ipc/; fi
+  (cd t-$v && g++ -std=c++20 -Wall -Wextra -fsyntax-only $inc ipc/unix_ipc.cc) > gcc.$v.txt 2>&1; echo "g++ $v rc=$?"
+  (cd t-$v && clang++ -std=c++20 -Weverything -fsyntax-only $inc ipc/unix_ipc.cc) > clang.$v.txt 2>&1; echo "clang++ $v rc=$?"
+done
+for t in gcc clang; do
+  for v in before after; do
+    sed -E 's/^([^:]+):[0-9]+:[0-9]+:/\1:/' $t.$v.txt | grep -E 'warning:|error:' | sort > $t.$v.n || true
+  done
+  echo "== $t: warnings before=$(grep -c warning: $t.before.txt) after=$(grep -c warning: $t.after.txt), in unix_ipc.cc after=$(grep -c '^ipc/unix_ipc.cc:.*warning:' $t.after.txt)"
+  echo "   after, lines 270-282:"; grep -E '^ipc/unix_ipc.cc:(27[0-9]|28[0-2]):' $t.after.txt || true
+  diff $t.before.n $t.after.n && echo "   no difference"
+done
+echo "== self test: an unused variable next to the added lines must be reported"
+sed 's#^      socket_ = kInvalidSocket;#&\n      int unused_probe;#' mozc/src/ipc/unix_ipc.cc > t-after/ipc/probe.cc
+(cd t-after && g++ -std=c++20 -Wall -Wextra -fsyntax-only $inc ipc/probe.cc 2>&1 | grep unused_probe | head -1)
+(cd t-after && clang++ -std=c++20 -Weverything -fsyntax-only $inc ipc/probe.cc 2>&1 | grep unused_probe | head -1)
