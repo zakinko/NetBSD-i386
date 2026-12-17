@@ -4,6 +4,7 @@
 # の bootstrap 段で 9.2.0 を建てる。その bazel で、直す前の master (before) と
 # zakinko/mozc の枝 (after) を建てる。before は port_test だけを建てて落ちるのを
 # 見る。after は試験 4 本と mozc_server を建て、試験を走らせる。
+# 最後に socket file の mode を ci/mozc-unix/sockperm.c と mozc_server で見る。
 #
 # VM は起動と bootstrap だけで数十分かかるので push では回さない。
 name: mozc-unix-bsd
@@ -101,6 +102,21 @@ jobs:
           grep -E 'PASSED|FAILED|NO STATUS|Executed' test.log
           grep -E '^ERROR: ' test.log | cut -c1-240 | head -20
           grep -A40 '==================== Test output' test.log | head -120
+          # socket file の mode。sockperm.c は chmod と bind の順の違いと、
+          # listen 前の connect と、別 uid (nobody) の connect に書き込み権が
+          # 要るかを測る。その後 after の mozc_server を起こして実物を見る。
+          echo "##### socket mode"
+          umask 022
+          cc -o "$OUT/sockperm" "$GITHUB_WORKSPACE/ci/mozc-unix/sockperm.c" && "$OUT/sockperm" /tmp/.sockperm.probe
+          rm -f /tmp/.mozc.*
+          (cd after/src && "$B" --output_user_root="$OUT/root" build $A //server:mozc_server) > server.log 2>&1
+          echo "RESULT server build rc=$?"
+          after/src/bazel-bin/server/mozc_server > "$OUT/server.out" 2>&1 &
+          SP=$!
+          sleep 10
+          ls -l /tmp/.mozc.* 2>&1
+          kill $SP; wait $SP 2>/dev/null
+          rm -f /tmp/.mozc.*
           exit $T
           SH
       - uses: vmactions/freebsd-vm@v1
