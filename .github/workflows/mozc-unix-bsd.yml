@@ -52,6 +52,18 @@ jobs:
           done
           [ -n "$W" ] || W="$HOME/bzbsd"
           B=$(cat "$W/bootstrap-bazel-path")
+          # run.sh が探した JAVA_HOME は run.sh の中でしか効かない。同じ順で探す
+          # (bazel 9.2.0 は 21 を先に。run.sh の註を参照)。
+          JAVA_HOME=""
+          for n in 21 22 23 24 25 17; do
+            for d in /usr/local/openjdk$n /usr/local/jdk-$n; do
+              if [ -x "$d/bin/java" ]; then JAVA_HOME=$d; break; fi
+            done
+            [ -n "$JAVA_HOME" ] && break
+          done
+          [ -n "$JAVA_HOME" ] || { echo "RESULT JDK が見つからない"; exit 1; }
+          export JAVA_HOME
+          echo "JAVA_HOME=$JAVA_HOME"
           "$B" --version
           OUT=$W/mozc; rm -rf "$OUT"; mkdir -p "$OUT"; cd "$OUT"
           fetch() { # $1 repo $2 ref $3 dir
@@ -73,9 +85,11 @@ jobs:
           tail -5 after.log
           echo "##### after: test"
           (cd after/src && "$B" --output_user_root="$OUT/root" test $A --test_output=errors //base:port_test //base:system_util_test //ipc:ipc_path_manager_test //ipc:ipc_test) > test.log 2>&1
-          echo "RESULT after test rc=$?"
+          T=$?
+          echo "RESULT after test rc=$T"
           grep -E 'PASSED|FAILED|NO STATUS|Executed' test.log
           grep -A40 '==================== Test output' test.log | head -120
+          exit $T
           SH
       - uses: vmactions/freebsd-vm@v1
         if: ${{ matrix.os == 'freebsd' }}
