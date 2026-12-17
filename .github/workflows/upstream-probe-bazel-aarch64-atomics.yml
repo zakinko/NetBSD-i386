@@ -194,6 +194,8 @@ jobs:
           T=$(sed -n 's/^TMPDIR_RS=//p' ../ffi.log)
           echo "== undefined __aarch64 in librust_ffi"; readelf --dyn-syms -W /tmp/rf.so | grep -E 'UND.*__aarch64' || echo none
           echo "== NEEDED"; readelf -d /tmp/rf.so | grep NEEDED
+          echo "== NEEDED of plain C shared objects (gcc -shared)"; printf 'int f(void){return 0;}\n' > ../t.c; gcc -shared -fPIC -o ../t.so ../t.c; readelf -d ../t.so | grep NEEDED
+          printf '#include <stdlib.h>\nvoid *g(int n){return malloc(n);}\n__thread int t; int *h(void){return &t;}\n' > ../u.c; gcc -shared -fPIC -o ../u.so ../u.c; readelf -d ../u.so | grep NEEDED
           echo "== cc objects referencing __aarch64"
           i=0; while read -r s; do [ -n "$s" ] || continue; u=$(nm -u "$T/cc_obj/c_$i.o" | grep __aarch64 | awk '{print $2}' | tr '\n' ' ' || true); if [ -n "$u" ]; then echo "c_$i.o $s: $u"; fi; i=$((i+1)); done < "$T/ws/cc/srcs.txt"
           echo "== link line of the cdylib"; grep -E '^(LC_ALL|"cc"|cc ).*rust_ffi_umbrella' ../ffi.log | tail -1 | tr ' ' '\n' | grep -nE 'bootstrap_cc|gcc|nodefaultlibs|compiler_builtins|-shared|^"-l' || true
