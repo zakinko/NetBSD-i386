@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
     inputs:
       phase:
-        description: 'probe (build_rust_ffi.sh だけ) か boot (compile.sh と genrule)'
+        description: '走らせる段を並べる: probe (build_rust_ffi.sh だけ)、boot (compile.sh と genrule)、mac、freebsd、netbsd'
         default: probe
       runners:
         description: 'runner の組 (JSON の配列)'
@@ -23,7 +23,7 @@ concurrency:
   cancel-in-progress: true
 jobs:
   mac:
-    if: inputs.phase == 'mac'
+    if: contains(inputs.phase, 'mac')
     runs-on: macos-15
     timeout-minutes: 150
     steps:
@@ -62,8 +62,99 @@ jobs:
             *.log
             *.txt
             fix.diff
+  freebsd:
+    if: contains(inputs.phase, 'freebsd')
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    steps:
+      - name: distfile
+        run: |
+          curl -sSfL -o d.zip https://github.com/zakinko/NetBSD-i386/releases/download/probe-bazel-linkme/bazel-distfile-after-bazellib.zip
+          sha1sum d.zip
+          if [ -n "${{ inputs.fix_ref }}" ]; then
+            git clone -q --filter=blob:none -b "${{ inputs.fix_ref }}" https://github.com/zakinko/bazel.git b
+            git -C b log -1 --format='%H %s'
+            git -C b show --format= HEAD > fix.diff
+          fi
+          cat > fb.sh <<'EOS'
+          set +e
+          cd "$GITHUB_WORKSPACE"
+          exec > boot.log 2>&1
+          uname -a; rustc -vV; cc --version | head -1
+          J=$(ls -d /usr/local/openjdk25 2>/dev/null); echo "JAVA_HOME=$J"; export JAVA_HOME=$J
+          mkdir d; (cd d && unzip -q ../d.zip)
+          [ -f fix.diff ] && (cd d && patch -p1 < ../fix.diff)
+          cd d
+          env EXTRA_BAZEL_ARGS="--tool_java_runtime_version=local_jdk --@rules_rust//rust/settings:extra_rustc_flag=--print=link-args" bash ./compile.sh > ../compile.log 2>&1; echo "compile.sh rc=$?"
+          tail -15 ../compile.log
+          mkdir ../w && cd ../w && : > MODULE.bazel
+          printf 'genrule(name = "g", outs = ["g.txt"], cmd = "echo genrule-ok > $@")\n' > BUILD
+          ../d/output/bazel --output_user_root=/tmp/bou build //:g; echo "bazel build rc=$?"
+          cat bazel-bin/g.txt
+          ../d/output/bazel --output_user_root=/tmp/bou shutdown
+          grep 'librust_ffi\.so' ../compile.log | grep -E '"cc"' | tail -1 > ../linkline.txt
+          gzip -k ../compile.log
+          EOS
+      - uses: vmactions/freebsd-vm@v1
+        with:
+          mem: 12288
+          envs: 'GITHUB_WORKSPACE'
+          prepare: pkg install -y rust bash zip unzip python3 openjdk25
+          run: sh "$GITHUB_WORKSPACE/fb.sh"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: freebsd
+          path: |
+            *.log
+            *.log.gz
+            *.txt
+            fix.diff
+  netbsd:
+    if: contains(inputs.phase, 'netbsd')
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - name: distfile
+        run: |
+          curl -sSfL -o d.zip https://github.com/zakinko/NetBSD-i386/releases/download/probe-bazel-linkme/bazel-distfile-after-bazellib.zip
+          git clone -q --filter=blob:none -b "${{ inputs.fix_ref }}" https://github.com/zakinko/bazel.git b
+          git -C b show --format= HEAD > fix.diff
+          cat > nb.sh <<'EOS'
+          set +e
+          cd "$GITHUB_WORKSPACE"
+          exec > probe.log 2>&1
+          uname -a; rustc -vV
+          for w in before after; do
+            mkdir $w; (cd $w && unzip -q ../d.zip)
+            [ $w = after ] && (cd $w && patch -p1 < ../fix.diff)
+            cd $w
+            sed -i 's/^rustflags=()$/rustflags=(--print=link-args)/' scripts/bootstrap/build_rust_ffi.sh
+            bash scripts/bootstrap/build_rust_ffi.sh netbsd /tmp/rf-$w.so > ../ffi-$w.log 2>&1; echo "$w build_rust_ffi rc=$?"
+            grep -E '"cc"' ../ffi-$w.log | grep rust_ffi_umbrella | tail -1 | tr ' ' '\n' | grep -v '/tmp/' > ../link-$w.txt
+            echo "$w -nodefaultlibs: $(grep -c nodefaultlibs ../link-$w.txt)"
+            cd ..
+          done
+          echo "== link line diff (paths under /tmp removed)"; diff link-before.txt link-after.txt && echo identical
+          EOS
+      - uses: vmactions/netbsd-vm@v1
+        with:
+          release: '11.1'
+          envs: 'GITHUB_WORKSPACE'
+          prepare: |
+            /usr/sbin/pkg_add -U pkgin
+            pkgin -y install rust bash zip unzip
+          run: sh "$GITHUB_WORKSPACE/nb.sh"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: netbsd
+          path: |
+            *.log
+            *.txt
+
   run:
-    if: inputs.phase != 'mac'
+    if: contains(inputs.phase, 'probe') || contains(inputs.phase, 'boot')
     strategy:
       fail-fast: false
       matrix:
@@ -91,7 +182,7 @@ jobs:
           git -C b show --format= HEAD > fix.diff; cat fix.diff
           cd d && patch -p1 < ../fix.diff
       - name: probe
-        if: inputs.phase == 'probe'
+        if: contains(inputs.phase, 'probe')
         shell: bash
         run: |
           . "$HOME/.cargo/env"
@@ -110,7 +201,7 @@ jobs:
           echo "== compiler_builtins"; for r in "$(rustc --print sysroot)"/lib/rustlib/*/lib/libcompiler_builtins-*.rlib; do echo "$r"; nm "$r" 2>/dev/null | grep -E '__aarch64_cas8_rel' ; done
           echo "== in cdylib (local)"; nm /tmp/rf.so | grep -E '__aarch64_(cas8|ldadd8)' || true
       - name: boot
-        if: inputs.phase == 'boot'
+        if: contains(inputs.phase, 'boot')
         shell: bash
         run: |
           . "$HOME/.cargo/env"
@@ -135,7 +226,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: ${{ inputs.phase }}-${{ matrix.runner }}${{ inputs.fix_ref != '' && '-fix' || '' }}
+          name: linux-${{ matrix.runner }}${{ inputs.fix_ref != '' && '-fix' || '' }}
           path: |
             *.log
             *.txt
