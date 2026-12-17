@@ -30,6 +30,7 @@ git -C mozc apply "$here/fix.patch"
 git -C mozc diff --stat
 build $PWD/server-after
 sudo cc -o /usr/local/bin/mozc-connect "$here/connect.c"
+sudo cc -o /usr/local/bin/mozc-echo "$here/echo.c"
 cc -o chmodbind "$here/chmodbind.c"
 sudo useradd -m otheruser
 id otheruser
@@ -46,7 +47,7 @@ measure() {
   echo "addr=$addr pid=$pid"
   grep "Max open files" /proc/$pid/limits
   echo "fds at start: $(ls /proc/$pid/fd | wc -l)"
-  mozc-connect "$addr" 1
+  mozc-echo "$addr" hello-before
   echo "fds after 1 same-uid connect: $(ls /proc/$pid/fd | wc -l)"
   for round in 1 2 3 4; do
     sudo -u otheruser /usr/local/bin/mozc-connect "$addr" 20
@@ -58,12 +59,14 @@ measure() {
     fi
   done
   if kill -0 $pid 2>/dev/null; then
-    mozc-connect "$addr" 1
+    mozc-echo "$addr" hello-after
     echo "server alive; fds after same-uid connect: $(ls /proc/$pid/fd | wc -l)"
     kill $pid; wait $pid || true
   fi
   echo "--- uid mismatch warnings: $(grep -c 'uid mismatch' "$bin.log" || true)"
-  grep -m3 -E 'uid mismatch|accept|FATAL' "$bin.log" || true
+  grep -m3 'uid mismatch' "$bin.log" || true
+  echo "--- lines other than uid mismatch:"
+  grep -v 'uid mismatch' "$bin.log" | head -20 || true
   tail -3 "$bin.log"
 }
 measure $PWD/server-before || true
