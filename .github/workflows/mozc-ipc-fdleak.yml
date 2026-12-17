@@ -1,6 +1,6 @@
 name: mozc-ipc-fdleak
 # mozc の unix IPCServer が他の uid の接続を拒んだときの fd を数える。
-# 本体は mozc-ipc-fdleak ブランチの ci/mozc-ipc-fdleak/run.sh。--ref で回す。
+# 本体は mozc-ipc-client-leak ブランチの ci/mozc-ipc-client-leak/run.sh。--ref で回す。
 on:
   workflow_dispatch:
 concurrency:
@@ -14,4 +14,4 @@ jobs:
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
-      - run: bash ci/mozc-ipc-fdleak/run.sh
+      - run: bash ci/mozc-ipc-client-leak/run.sh
