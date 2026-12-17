@@ -1,0 +1,12 @@
+diff --git a/src/ipc/unix_ipc.cc b/src/ipc/unix_ipc.cc
+index f2e257a3..2c97ad15 100644
+--- a/src/ipc/unix_ipc.cc
++++ b/src/ipc/unix_ipc.cc
+@@ -431,6 +431,7 @@ void IPCServer::Loop() {
+       return;
+     }
+     if (!IsPeerValid(new_sock, &pid)) {
++      ::close(new_sock);
+       continue;
+     }
+ 
