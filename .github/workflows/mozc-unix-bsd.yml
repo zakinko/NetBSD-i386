@@ -1,0 +1,99 @@
+# google/mozc の「Unix の分岐」の直しを FreeBSD と OpenBSD で測る。
+#
+# bazel は配られている物を使わず、bazel-bsd-selfbuild と同じ ci/bazel-bsd/run.sh
+# の bootstrap 段で 9.2.0 を建てる。その bazel で、直す前の master (before) と
+# zakinko/mozc の枝 (after) を建てる。before は port_test だけを建てて落ちるのを
+# 見る。after は試験 4 本と mozc_server を建て、試験を走らせる。
+#
+# VM は起動と bootstrap だけで数十分かかるので push では回さない。
+name: mozc-unix-bsd
+
+on:
+  workflow_dispatch:
+    inputs:
+      target:
+        description: 'どの OS'
+        type: choice
+        options: [freebsd, openbsd, both]
+        default: freebsd
+      before:
+        description: '直す前の google/mozc の commit'
+        type: string
+        default: 'a8e9db8d5f'
+      after:
+        description: '直した後の zakinko/mozc の commit か枝'
+        type: string
+        default: 'unix-paths-bsd'
+
+concurrency:
+  group: mozc-unix-bsd-${{ github.ref }}-${{ inputs.target }}
+  cancel-in-progress: true
+
+jobs:
+  bsd:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: ${{ inputs.target == 'both' && fromJSON('["freebsd","openbsd"]') || fromJSON(format('["{0}"]', inputs.target)) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 340
+    env:
+      MOZC_BEFORE: ${{ inputs.before }}
+      MOZC_AFTER: ${{ inputs.after }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: 中で走らせる script を書く
+        run: |
+          cat > "$GITHUB_WORKSPACE/mozc-unix.sh" <<'SH'
+          # run.sh と同じ選び方で作業場を引く。
+          W=""
+          for d in /home /usr/home /var/tmp /usr/obj; do
+            if [ -d "$d/bzbsd" ]; then W="$d/bzbsd"; break; fi
+          done
+          [ -n "$W" ] || W="$HOME/bzbsd"
+          B=$(cat "$W/bootstrap-bazel-path")
+          "$B" --version
+          OUT=$W/mozc; rm -rf "$OUT"; mkdir -p "$OUT"; cd "$OUT"
+          fetch() { # $1 repo $2 ref $3 dir
+            git init -q "$3" && (cd "$3" && git fetch -q --depth 1 "https://github.com/$1.git" "$2" && git checkout -q FETCH_HEAD && git log --oneline -1)
+          }
+          fetch google/mozc "$MOZC_BEFORE" before || exit 1
+          fetch zakinko/mozc "$MOZC_AFTER" after || exit 1
+          A="--action_env=PATH=$PATH --host_action_env=PATH=$PATH --config oss_linux --jobs=4 --repository_cache=$OUT/repocache --extra_toolchains=@rules_python//python/runtime_env_toolchains:all --verbose_failures"
+          ulimit -n 4096 2>/dev/null || true
+          echo "##### before: //base:port_test"
+          (cd before/src && "$B" --output_user_root="$OUT/root" build $A //base:port_test) > before.log 2>&1
+          echo "RESULT before build rc=$?"
+          grep -m3 'error:' before.log
+          (cd before/src && "$B" --output_user_root="$OUT/root" shutdown)
+          echo "##### after: build"
+          (cd after/src && "$B" --output_user_root="$OUT/root" build $A --keep_going //base:port_test //base:system_util_test //ipc:ipc_path_manager_test //ipc:ipc_test //server:mozc_server) > after.log 2>&1
+          echo "RESULT after build rc=$?"
+          grep -B2 -A6 ' error:' after.log | head -150
+          tail -5 after.log
+          echo "##### after: test"
+          (cd after/src && "$B" --output_user_root="$OUT/root" test $A --test_output=errors //base:port_test //base:system_util_test //ipc:ipc_path_manager_test //ipc:ipc_test) > test.log 2>&1
+          echo "RESULT after test rc=$?"
+          grep -E 'PASSED|FAILED|NO STATUS|Executed' test.log
+          grep -A40 '==================== Test output' test.log | head -120
+          SH
+      - uses: vmactions/freebsd-vm@v1
+        if: ${{ matrix.os == 'freebsd' }}
+        with:
+          mem: 8192
+          cpu: 4
+          copyback: false
+          envs: 'GITHUB_WORKSPACE MOZC_BEFORE MOZC_AFTER'
+          run: |
+            sh "$GITHUB_WORKSPACE/ci/bazel-bsd/run.sh" bootstrap
+            sh "$GITHUB_WORKSPACE/mozc-unix.sh"
+      - uses: vmactions/openbsd-vm@v1
+        if: ${{ matrix.os == 'openbsd' }}
+        with:
+          mem: 8192
+          cpu: 4
+          copyback: false
+          envs: 'GITHUB_WORKSPACE MOZC_BEFORE MOZC_AFTER'
+          run: |
+            sh "$GITHUB_WORKSPACE/ci/bazel-bsd/run.sh" bootstrap
+            sh "$GITHUB_WORKSPACE/mozc-unix.sh"
