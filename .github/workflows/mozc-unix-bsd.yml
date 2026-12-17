@@ -72,6 +72,16 @@ jobs:
           fetch google/mozc "$MOZC_BEFORE" before || exit 1
           fetch zakinko/mozc "$MOZC_AFTER" after || exit 1
           A="--action_env=PATH=$PATH --host_action_env=PATH=$PATH --config oss_linux --jobs=4 --repository_cache=$OUT/repocache --extra_toolchains=@rules_python//python/runtime_env_toolchains:all --verbose_failures"
+          # bazel の自動の cc toolchain は BSD で runtime の library を繋ぎ落とす
+          # (mozc の外の話。run 49980745520 で FreeBSD は nan/round/log が、
+          # OpenBSD は operator new や _Unwind_Resume が未定義)。link の flag で補う。
+          case $(uname -s) in
+          FreeBSD) L="-lm" ;;
+          OpenBSD) L="-lc++ -lc++abi -lpthread -lm" ;;
+          *) L="" ;;
+          esac
+          for l in $L; do A="$A --linkopt=$l --host_linkopt=$l"; done
+          echo "flags: $A"
           ulimit -n 4096 2>/dev/null || true
           echo "##### before: //base:port_test"
           (cd before/src && "$B" --output_user_root="$OUT/root" build $A //base:port_test) > before.log 2>&1
@@ -81,13 +91,15 @@ jobs:
           echo "##### after: build"
           (cd after/src && "$B" --output_user_root="$OUT/root" build $A --keep_going //base:port_test //base:system_util_test //ipc:ipc_path_manager_test //ipc:ipc_test //server:mozc_server) > after.log 2>&1
           echo "RESULT after build rc=$?"
-          grep -B2 -A6 ' error:' after.log | head -150
+          grep -E '^ERROR: .*failed' after.log | cut -c1-240
+          grep -B2 -A6 ' error:' after.log | head -80
           tail -5 after.log
           echo "##### after: test"
           (cd after/src && "$B" --output_user_root="$OUT/root" test $A --test_output=errors //base:port_test //base:system_util_test //ipc:ipc_path_manager_test //ipc:ipc_test) > test.log 2>&1
           T=$?
           echo "RESULT after test rc=$T"
           grep -E 'PASSED|FAILED|NO STATUS|Executed' test.log
+          grep -E '^ERROR: ' test.log | cut -c1-240 | head -20
           grep -A40 '==================== Test output' test.log | head -120
           exit $T
           SH
