@@ -1,0 +1,17 @@
+# --ref の branch の ci/probe/run.sh を ubuntu で走らせ、out/ を artifact に上げる。dispatch だけ。
+name: upstream-probe-linux
+on:
+  workflow_dispatch:
+concurrency:
+  group: upstream-probe-linux-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - run: mkdir -p out && sh ci/probe/run.sh 2>&1 | tee out/run.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: probe-out, path: out }
