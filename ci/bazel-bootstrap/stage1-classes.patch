@@ -1,0 +1,30 @@
+diff --git a/scripts/bootstrap/compile.sh b/scripts/bootstrap/compile.sh
+index dc02b487fe..f6022bf0e0 100755
+--- a/scripts/bootstrap/compile.sh
++++ b/scripts/bootstrap/compile.sh
+@@ -298,11 +298,25 @@ if [ -z "${BAZEL_SKIP_JAVA_COMPILATION}" ]; then
+         link_children ${OUTPUT_DIR}/src com derived/src/java
+     fi
+ 
++  if [ -n "${STAGE1_CLASSES:-}" ] && [ -d "${STAGE1_CLASSES}" ]; then
++    # CI only: the classes were compiled on another host (they do not depend
++    # on the CPU), so skip javac, which alone outlasts an emulated job.
++    log "Using Java classes compiled elsewhere: ${STAGE1_CLASSES}"
++    mkdir -p "${OUTPUT_DIR}/classes"
++    cp -R "${STAGE1_CLASSES}/." "${OUTPUT_DIR}/classes/"
++  else
+   # Compile the annotation processors
+   java_compilation "Annotation processors" "${ANNOTATION_PROCESSOR_FILES}" "" "$LIBRARY_JARS" "${OUTPUT_DIR}" 0 0
+ 
+   # Compile enough of Bazel to build the rest of itself
+   java_compilation "Bazel Java" "$DIRS" "$EXCLUDE_FILES" "$LIBRARY_JARS" "${OUTPUT_DIR}" 1 1
++  if [ -n "${STAGE1_SAVE:-}" ]; then
++    mkdir -p "${STAGE1_SAVE}"
++    cp -R "${OUTPUT_DIR}/classes/." "${STAGE1_SAVE}/"
++    log "Saved the Java classes to ${STAGE1_SAVE}"
++    exit 0
++  fi
++  fi
+ 
+   # help files: all non java and BUILD files in src/main/java.
+   for i in $(find src/main/java -type f -a \! -name '*.java' -a \! -name 'BUILD' | sed 's|src/main/java/||'); do

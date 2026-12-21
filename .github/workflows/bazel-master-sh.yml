@@ -576,8 +576,26 @@ jobs:
   # 上では guest が TCG になり、JVM が SIGSEGV で落ちるか時間切れになっていた。
   # ubuntu-24.04-arm なら host が aarch64 なので guest は KVM で走る。この repo は
   # public なので arm64 runner は無料枠、ubuntu-arm64 の箱で既に使っている。
-  freebsd-arm64:
+  # aarch64 の BSD の箱は KVM の無い runner で TCG で走り、Stage 1 の javac
+  # だけで job の上限を越える (run 50855183052 の openbsd-arm64)。class は CPU に
+  # 依らないので、ここで作って arm64 の job へ渡す
+  stage1-classes:
     needs: dist
+    if: ${{ contains(inputs.only, '-arm64') || (inputs.only == '' && inputs.wide && inputs.bsd && !inputs.jdk21) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: master-sh-dist, path: master-sh-dist }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '25' }
+      - run: sh ci/bazel-bootstrap/stage1-classes.sh "$GITHUB_WORKSPACE/master-sh-dist/bazel-distfile.zip" "$GITHUB_WORKSPACE/stage1-classes.tar"
+      - uses: actions/upload-artifact@v4
+        with: { name: stage1-classes, path: stage1-classes.tar, retention-days: 3 }
+
+  freebsd-arm64:
+    needs: [dist, stage1-classes]
     if: ${{ (inputs.only != '' && contains(format(',{0},', inputs.only), ',freebsd-arm64,')) || (inputs.only == '' && (inputs.wide && inputs.bsd && !inputs.jdk21)) }}
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 355
@@ -586,6 +604,8 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with: { name: master-sh-dist, path: master-sh-dist }
+      - uses: actions/download-artifact@v4
+        with: { name: stage1-classes, path: master-sh-dist }
       - name: host が aarch64 で KVM を持っているかを先に言う
         run: |
           echo "host: $(uname -m)  runner: ${{ runner.arch }}"
@@ -604,7 +624,7 @@ jobs:
             sh "$GITHUB_WORKSPACE/ci/bazel-bootstrap/bsd-master-sh.sh" "$GITHUB_WORKSPACE/master-sh-dist/bazel-distfile.zip"
 
   openbsd-arm64:
-    needs: dist
+    needs: [dist, stage1-classes]
     if: ${{ (inputs.only != '' && contains(format(',{0},', inputs.only), ',openbsd-arm64,')) || (inputs.only == '' && (inputs.wide && inputs.bsd && !inputs.jdk21)) }}
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 355
@@ -613,6 +633,8 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with: { name: master-sh-dist, path: master-sh-dist }
+      - uses: actions/download-artifact@v4
+        with: { name: stage1-classes, path: master-sh-dist }
       - name: host が aarch64 で KVM を持っているかを先に言う
         run: |
           echo "host: $(uname -m)  runner: ${{ runner.arch }}"

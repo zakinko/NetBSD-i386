@@ -55,6 +55,18 @@ if [ -n "$EXTRA_PATCH" ]; then
 	echo "=== 当て物を当てる ($EXTRA_PATCH)"
 	patch -p1 -f -i "$EXTRA_PATCH" </dev/null
 fi
+# dist の隣に stage1-classes.tar が在れば、Stage 1 の javac を飛ばしてその
+# class を使う。aarch64 の箱は KVM の無い runner で TCG で走り、javac だけで
+# job の上限 (355 分) を越えた (run 50855183052 の openbsd-arm64)。class は
+# CPU に依らないので、x86_64 の Linux の job (stage1-classes.sh) で作る。
+if [ -f "$(dirname "$DIST")/stage1-classes.tar" ]; then
+	echo "=== Stage 1: 他所で作った Java の class を使う"
+	mkdir -p "$WORK/stage1-classes"
+	tar -C "$WORK/stage1-classes" -xf "$(dirname "$DIST")/stage1-classes.tar"
+	patch -p1 -f -i "$CI_DIR/stage1-classes.patch" </dev/null
+	STAGE1_CLASSES=$WORK/stage1-classes; export STAGE1_CLASSES
+	echo "class: $(find "$STAGE1_CLASSES" -name '*.class' | wc -l) 個"
+fi
 # musl の箱 (Alpine, Void musl, Chimera) は unix_jni.h の stat64 で翻訳できない。
 # 当て物 (= bazelbuild/bazel へ出す物と同じ) を、ld-musl の有無で自動で当てる。
 if [ "$OS" = Linux ] && ls /lib/ld-musl-* >/dev/null 2>&1; then
