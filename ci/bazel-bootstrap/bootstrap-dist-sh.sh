@@ -622,6 +622,10 @@ else
 		echo "--- $BZ が無い"
 	fi
 	grep -n 'error\|ERROR\|not found\|Syntax\|syntax\|Bad substitution\|Bad fd\|unexpected' compile.log | tail -20
+	# rustc の error は本文が error[E....] の行から数行に分かれ、上の grep の
+	# 窓 (末尾 20 行) は警告で埋まる (run 50926600323 の NetBSD、crate c3)
+	echo "--- rustc の error"
+	grep -n -A12 '^error\[E' compile.log | head -120 || true
 	# 上は当たった行しか出さない。Starlark の fail() は複数行の traceback を
 	# 出し、原因はその中 (何を探して何が在ったか) に書いてある。一行だけ見て
 	# 「rules_python で落ちた」までは分かるが、なぜかは分からない

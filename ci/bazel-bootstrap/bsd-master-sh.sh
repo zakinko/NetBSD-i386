@@ -16,10 +16,10 @@ FreeBSD|GhostBSD|HardenedBSD)
 	JAVA_HOME=/usr/local/openjdk25 ;;
 MidnightBSD)
 	# mports には bazel が無いが openjdk25 は在る。道具は mport で入れる。
-	# rust を足してから、入れ終わった後に mport が 0 以外を返し、続く問い合わせ
-	# 付きの二度目も黙って落ちるようになった (run 50923819497)。rc ではなく
-	# 入った物で判断する
-	mport install -y openjdk25 zip unzip python3 $BASH_PKG git patch rust || echo "mport install: rc=$?"
+	# rust を足してから、入れ終わった後に mport が 0 以外を返して黙って落ちる
+	# ようになった (run 50923819497)。rc ではなく入った物で判断する
+	# mport に -y は無く、package の名前と取られる ("Package -y not found")
+	mport install openjdk25 zip unzip python3 $BASH_PKG git patch rust </dev/null || echo "mport install: rc=$?"
 	for t in /usr/local/openjdk25/bin/javac /usr/local/bin/zip /usr/local/bin/unzip /usr/local/bin/python3 /usr/local/bin/git /usr/local/bin/patch /usr/local/bin/rustc; do
 		[ -x "$t" ] || { echo "mport: $t が入っていない"; exit 1; }
 	done
