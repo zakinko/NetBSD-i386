@@ -16,7 +16,13 @@ FreeBSD|GhostBSD|HardenedBSD)
 	JAVA_HOME=/usr/local/openjdk25 ;;
 MidnightBSD)
 	# mports には bazel が無いが openjdk25 は在る。道具は mport で入れる。
-	mport install -y openjdk25 zip unzip python3 $BASH_PKG git patch rust || mport install openjdk25 zip unzip python3 $BASH_PKG git patch rust
+	# rust を足してから、入れ終わった後に mport が 0 以外を返し、続く問い合わせ
+	# 付きの二度目も黙って落ちるようになった (run 50923819497)。rc ではなく
+	# 入った物で判断する
+	mport install -y openjdk25 zip unzip python3 $BASH_PKG git patch rust || echo "mport install: rc=$?"
+	for t in /usr/local/openjdk25/bin/javac /usr/local/bin/zip /usr/local/bin/unzip /usr/local/bin/python3 /usr/local/bin/git /usr/local/bin/patch /usr/local/bin/rustc; do
+		[ -x "$t" ] || { echo "mport: $t が入っていない"; exit 1; }
+	done
 	JAVA_HOME=/usr/local/openjdk25
 	# rules_java の local_jdk は MidnightBSD を知らず、include/linux の
 	# jni_md.h を写そうとして落ちる (run 35730047335)。package は FreeBSD 向けの
