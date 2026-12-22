@@ -414,6 +414,38 @@ single_version_override(
 MOD
 fi
 
+# toml2json (rules_rs の crate extension が使う) の release は amd64 の FreeBSD と
+# OpenBSD の binary しか持たず、aarch64 の BSD と NetBSD / DragonFly では
+# "No toml2json binary for host constraints" で落ちる (run 50929028674)。
+# 足す変更は hermeticbuild/toml2json へ出すが、release が出るまでは source
+# から建てて PATH に置き、defs.bzl にそれを拾わせる
+case "$OS-$(uname -m)" in
+FreeBSD-amd64|OpenBSD-amd64|GhostBSD-amd64|HardenedBSD-amd64|MidnightBSD-amd64|Linux-*|Darwin-*|MINGW*|MSYS*|CYGWIN*) ;;
+*)
+	if grep -q 'toml2json' MODULE.bazel.lock 2>/dev/null; then
+		T2J=$(grep -o 'modules/toml2json/[0-9.]*/source.json' MODULE.bazel.lock | head -1 | cut -d/ -f3)
+		echo "=== toml2json $T2J を source から建てる ($OS $(uname -m))"
+		T2J_URL="https://github.com/hermeticbuild/toml2json/archive/refs/tags/v$T2J.tar.gz"
+		T2J_DIR=$WORK/toml2json
+		mkdir -p "$T2J_DIR/bin"
+		if command -v curl >/dev/null 2>&1; then curl -fsSL -o "$T2J_DIR/src.tgz" "$T2J_URL"
+		elif command -v fetch >/dev/null 2>&1; then fetch -q -o "$T2J_DIR/src.tgz" "$T2J_URL"
+		else ftp -o "$T2J_DIR/src.tgz" "$T2J_URL"; fi
+		tar -C "$T2J_DIR" -xzf "$T2J_DIR/src.tgz"
+		( cd "$T2J_DIR/toml2json-$T2J" && cargo build --release --locked )
+		cp "$T2J_DIR/toml2json-$T2J/target/release/toml2json" "$T2J_DIR/bin/"
+		printf 'a = 1\n' > "$T2J_DIR/smoke.toml"
+		[ "$("$T2J_DIR/bin/toml2json" "$T2J_DIR/smoke.toml")" = '{"a":1}' ] \
+			|| { echo "建てた toml2json が答えない"; exit 1; }
+		PATH=$T2J_DIR/bin:$PATH; export PATH
+		mkdir -p toolchain_local
+		[ -f toolchain_local/BUILD ] || printf 'exports_files(glob(["*.patch"]))\n' > toolchain_local/BUILD
+		cp "$CI_DIR/toml2json-local-binary.patch" toolchain_local/
+		grep -q 'module_name = "toml2json"' MODULE.bazel && { echo "toml2json の override が既に在る"; exit 1; }
+		printf '\nsingle_version_override(\n    module_name = "toml2json",\n    patch_strip = 1,\n    patches = ["//toolchain_local:toml2json-local-binary.patch"],\n)\n' >> MODULE.bazel
+	fi ;;
+esac
+
 # OS ごとの手当て。どれも sh 化とは無関係で、素の dist を bash で建てるときにも要る物。
 EXTRA_BAZEL_ARGS="${EXTRA_BAZEL_ARGS:-} --shell_executable=$SH_BIN"
 case "$OS" in

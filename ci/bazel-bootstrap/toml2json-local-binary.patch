@@ -1,0 +1,20 @@
+--- a/toml/defs.bzl	2026-12-03 03:13:47
++++ b/toml/defs.bzl	2026-12-22 11:44:34
+@@ -21,10 +21,15 @@
+ 
+ def _decode_file(ctx, path):
+     """Returns the parsed TOML document from a path or label."""
+-    if _HOST_BINARY == None:
++    binary = _HOST_BINARY
++    if binary == None:
++        # CI only: a host the release has no binary for uses one built
++        # from source and put on PATH.
++        binary = ctx.which("toml2json")
++    if binary == None:
+         fail("No toml2json binary for host constraints %s" % HOST_CONSTRAINTS)
+ 
+-    result = ctx.execute([_HOST_BINARY, path])
++    result = ctx.execute([binary, path])
+     if result.return_code != 0:
+         fail("toml2json failed for %s: %s%s" % (path, result.stdout, result.stderr))
+ 
