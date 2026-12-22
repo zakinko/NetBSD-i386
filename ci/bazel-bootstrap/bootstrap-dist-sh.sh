@@ -197,14 +197,11 @@ NetBSD|DragonFly)
 	for want in c-ares-dragonfly.patch grpc-dragonfly.patch abseil-dragonfly.patch; do
 		grep -q "$want" MODULE.bazel || { echo "override に $want を差せなかった"; exit 1; }
 	done
+	# DragonFly の triple を挙げた枝は、dist を作る段で platforms に同じ
+	# 当て物を差してある (make-master-dist.sh)。二つ目の override は足さない
+	grep -q 'module_name = "platforms"' MODULE.bazel ||
+		printf '\n# NetBSD is not among the platforms these modules know about (CI only).\nsingle_version_override(\n    module_name = "platforms",\n    patch_strip = 1,\n    patches = ["//toolchain_local:platforms-pr142-pr143.patch"],\n)\n' >> MODULE.bazel
 	cat >> MODULE.bazel <<MOD
-
-# NetBSD is not among the platforms these modules know about (CI only).
-single_version_override(
-    module_name = "platforms",
-    patch_strip = 1,
-    patches = ["//toolchain_local:platforms-pr142-pr143.patch"],
-)
 single_version_override(
     module_name = "rules_java",
     version = "$RJ",
@@ -250,7 +247,8 @@ OpenBSD|NetBSD|DragonFly)
 		cp "$CI_DIR/bazel_lib-bsd.patch" "$CI_DIR/rules_rust-bsd.patch" "$CI_DIR/rules_rust-dragonfly.patch" toolchain_local/
 		RR='"//toolchain_local:rules_rust-bsd.patch"'
 		# @platforms//os:dragonfly は platforms #143 (上で差している) が足す
-		[ "$OS" = DragonFly ] && RR="$RR, \"//toolchain_local:rules_rust-dragonfly.patch\""
+		[ "$OS" = DragonFly ] && ! grep -q 'rules_rust-dragonfly.patch' MODULE.bazel &&
+			RR="$RR, \"//toolchain_local:rules_rust-dragonfly.patch\""
 		# bazel_lib 3.9.0 は NetBSD / OpenBSD / DragonFly を自分で知っている
 		# (repo_utils.bzl)。それより前の版にだけ当て物を差す。3.9.0 に差すと
 		# 当たらずに落ちる (run 50949530476、#33492 を載せた枝)
@@ -294,6 +292,21 @@ MidnightBSD)
 	mkdir -p toolchain_local
 	cp "$CI_DIR/midnightbsd/platforms-midnightbsd.patch" toolchain_local/
 	printf 'exports_files(glob(["*.patch"]))\n' > toolchain_local/BUILD
+	# dist が platforms の override を既に持つ (DragonFly の triple を挙げた
+	# 枝) なら、その並びの後ろに差す。二つ目は "multiple overrides" で落ちる。
+	# 素の当て物は #142/#143 の後では文脈が合わないので、その上に当てる方を使う
+	if grep -q 'module_name = "platforms"' MODULE.bazel; then
+		cp "$CI_DIR/midnightbsd/platforms-midnightbsd-after-pr142.patch" toolchain_local/
+		awk '
+			/module_name = "platforms"/ { inpl = 1 }
+			inpl && /patches = \[/ {
+				sub(/\]/, ", \"//toolchain_local:platforms-midnightbsd-after-pr142.patch\"]")
+				inpl = 0
+			}
+			{ print }
+		' MODULE.bazel > MODULE.bazel.new && mv MODULE.bazel.new MODULE.bazel
+		grep -q 'platforms-midnightbsd-after-pr142.patch' MODULE.bazel || { echo "platforms の override に差せなかった"; exit 1; }
+	else
 	cat >> MODULE.bazel <<MOD
 
 # MidnightBSD is a FreeBSD derivative the host detection does not know (CI only).
@@ -303,6 +316,7 @@ single_version_override(
     patches = ["//toolchain_local:platforms-midnightbsd.patch"],
 )
 MOD
+	fi
 	# 次の壁は rules_go (run 35676218786)。JVM の os.name "midnightbsd" を
 	# そのまま GOOS にするが、Go に MidnightBSD の port は無く、mports の go は
 	# FreeBSD の build。rules_go に midnightbsd → freebsd の一行を差す。

@@ -1,0 +1,20 @@
+The host platform's os constraint comes from this extension, which reads the
+JVM's os.name.  On MidnightBSD that is "midnightbsd", which matches nothing, so
+the host platform carries no os constraint and every select() falls to its
+linux default: the build stops in unix_jni_linux.cc for want of sys/xattr.h
+(run 35745771678).  It is a FreeBSD derivative and its packages are the FreeBSD
+builds, so answer freebsd.  CI only.
+
+This variant applies on top of platforms-pr142-pr143.patch.
+
+--- a/host/extension.bzl
++++ b/host/extension.bzl
+@@ -26,6 +26,8 @@
+         return "netbsd"
+     if os.startswith("dragonfly"):
+         return "dragonfly"
++    if os.startswith("midnightbsd"):
++        return "freebsd"
+     if os.startswith("freebsd"):
+         return "freebsd"
+     if os.startswith("openbsd"):

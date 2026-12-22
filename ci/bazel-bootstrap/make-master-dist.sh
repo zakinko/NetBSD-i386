@@ -45,7 +45,25 @@ if grep -q '"x86_64-unknown-dragonfly"' MODULE.bazel && ! grep -q 'rules_rs-drag
 		{ print }
 	' MODULE.bazel > MODULE.bazel.new && mv MODULE.bazel.new MODULE.bazel
 	grep -q 'rules_rs-dragonfly.patch' MODULE.bazel || { echo "rules_rs の override に差せなかった"; exit 1; }
-	echo "rules_rs に DragonFly の triple の当て物を差した"
+	# その triple の制約は rules_rust の triple_mappings が引き、dragonfly は
+	# None なので "@platforms//os:None" になる (run 51015045448)。引けるように
+	# しても platforms 1.1.0 に os:dragonfly が無い (#143 が足す)。どの host でも
+	# 解析される設定なので、両方を dist に入れる
+	cp "$CI_DIR/rules_rust-dragonfly.patch" "$CI_DIR/netbsd/platforms-pr142-pr143.patch" third_party/
+	awk '
+		/^rules_rust\.patch\(/ { inrr = 1 }
+		inrr && /patches = \[/ {
+			print
+			print "        \"//third_party:rules_rust-dragonfly.patch\","
+			inrr = 0
+			next
+		}
+		{ print }
+	' MODULE.bazel > MODULE.bazel.new && mv MODULE.bazel.new MODULE.bazel
+	grep -q 'rules_rust-dragonfly.patch' MODULE.bazel || { echo "rules_rust.patch に差せなかった"; exit 1; }
+	grep -q 'module_name = "platforms"' MODULE.bazel && { echo "platforms の override が既に在る"; exit 1; }
+	printf '\nsingle_version_override(\n    module_name = "platforms",\n    patch_strip = 1,\n    patches = ["//third_party:platforms-pr142-pr143.patch"],\n)\n' >> MODULE.bazel
+	echo "rules_rs / rules_rust / platforms に DragonFly の当て物を差した"
 fi
 "$WORK/bazel" build //:bazel-distfile > "$WORK/distfile.log" 2>&1 \
 	|| { echo "dist archive が作れない"; tail -40 "$WORK/distfile.log"; exit 1; }
