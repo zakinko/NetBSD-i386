@@ -1,0 +1,87 @@
+# bazel-bsd-resume.yml が呼ぶ、VM 一回分の区切り。前の区切りの disk cache を
+# 受け取り、時間が来たら自分で止めて次へ渡す。
+name: bazel-bsd-segment
+on:
+  workflow_call:
+    inputs:
+      n: { type: number, required: true }
+      # 式は引き算ができないので、前の番号は呼ぶ側が渡す
+      prev: { type: number, default: 0 }
+      os: { type: string, required: true }
+      arch: { type: string, required: true }
+      release: { type: string, required: true }
+      pause: { type: number, required: true }
+    outputs:
+      state:
+        description: 'paused か done'
+        value: ${{ jobs.seg.outputs.state }}
+permissions:
+  contents: read
+jobs:
+  seg:
+    runs-on: ${{ inputs.arch == 'aarch64' && 'ubuntu-24.04-arm' || 'ubuntu-latest' }}
+    timeout-minutes: 358
+    outputs:
+      state: ${{ steps.state.outputs.state }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: master-sh-dist, path: master-sh-dist }
+      - uses: actions/download-artifact@v4
+        with: { name: stage1-classes, path: master-sh-dist }
+      - name: 前の区切りの disk cache
+        if: ${{ inputs.prev > 0 }}
+        uses: actions/download-artifact@v4
+        with: { name: 'disk-cache-${{ inputs.prev }}', path: master-sh-dist }
+      - run: echo "${{ inputs.pause }}" > master-sh-dist/pause_after; ls -l master-sh-dist; df -h .
+      # 理由は bazel-master-sh.yml の freebsd-arm64 に書いた
+      - name: qemu の -cpu に sve=off を足す
+        if: ${{ inputs.arch == 'aarch64' }}
+        run: |
+          sudo tee /usr/local/bin/qemu-system-aarch64 >/dev/null <<'W'
+          #!/bin/sh
+          prev=
+          for a; do
+            shift
+            [ "$prev" = -cpu ] && case "$a" in max*) a="$a,sve=off" ;; esac
+            set -- "$@" "$a"; prev=$a
+          done
+          echo "qemu-system-aarch64 $*" >> "$HOME/qemu-args.log"
+          exec /usr/bin/qemu-system-aarch64 "$@"
+          W
+          sudo chmod 755 /usr/local/bin/qemu-system-aarch64
+          command -v qemu-system-aarch64
+      - uses: vmactions/freebsd-vm@v1
+        if: ${{ inputs.os == 'freebsd' }}
+        with:
+          arch: ${{ inputs.arch == 'aarch64' && 'aarch64' || '' }}
+          release: ${{ inputs.release }}
+          mem: 8192
+          cpu: 4
+          envs: 'GITHUB_WORKSPACE'
+          run: |
+            set -x
+            sh "$GITHUB_WORKSPACE/ci/bazel-bootstrap/bsd-master-sh.sh" "$GITHUB_WORKSPACE/master-sh-dist/bazel-distfile.zip"
+      - uses: vmactions/openbsd-vm@v1
+        if: ${{ inputs.os == 'openbsd' }}
+        with:
+          arch: ${{ inputs.arch == 'aarch64' && 'aarch64' || '' }}
+          release: ${{ inputs.release }}
+          mem: 8192
+          cpu: 4
+          envs: 'GITHUB_WORKSPACE'
+          run: |
+            set -x
+            sh "$GITHUB_WORKSPACE/ci/bazel-bootstrap/bsd-master-sh.sh" "$GITHUB_WORKSPACE/master-sh-dist/bazel-distfile.zip"
+      - id: state
+        run: |
+          s="done"; [ -f master-sh-dist/PAUSED ] && s=paused
+          echo "state=$s" | tee -a "$GITHUB_OUTPUT"; ls -l master-sh-dist
+      - if: ${{ steps.state.outputs.state == 'paused' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: disk-cache-${{ inputs.n }}
+          path: master-sh-dist/disk-cache.tar
+          retention-days: 2
+          compression-level: 1
+          if-no-files-found: error

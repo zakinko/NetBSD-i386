@@ -672,6 +672,23 @@ MOD
 	echo "rules_python $RP に export の一行を当てた (--check_visibility は既定のまま)"
 	fi
 fi
+# dist の隣に pause_after (秒) が在れば、そこで止めて bazel の disk cache を
+# 次の VM へ渡す。TCG の arm64 は job の上限 6 時間に収まらない (run
+# 51015757814 の freebsd-arm64 は 7,453 個中 4,510 個で切れた)。
+# 使うのは bazel-bsd-resume.yml だけ
+PAUSE_AFTER=0
+RESUME_DIR=$(dirname "$DIST")
+if [ -f "$RESUME_DIR/pause_after" ]; then
+	PAUSE_AFTER=$(cat "$RESUME_DIR/pause_after")
+	DISK_CACHE=$WORK/disk-cache
+	mkdir -p "$DISK_CACHE"
+	if [ -f "$RESUME_DIR/disk-cache.tar" ]; then
+		tar -C "$DISK_CACHE" -xf "$RESUME_DIR/disk-cache.tar"
+		rm -f "$RESUME_DIR/disk-cache.tar"
+		echo "=== 前の区切りの disk cache を開いた: $(du -sh "$DISK_CACHE" | cut -f1)"
+	fi
+	EXTRA_BAZEL_ARGS="${EXTRA_BAZEL_ARGS:-} --disk_cache=$DISK_CACHE"
+fi
 export EXTRA_BAZEL_ARGS
 echo "EXTRA_BAZEL_ARGS=$EXTRA_BAZEL_ARGS"
 
@@ -707,8 +724,22 @@ echo "=== bootstrap を $SH_BIN で"
 # 進捗行を一行だけ出す。loop は compile.sh の pid が生きている間だけ回る。
 "$SH_BIN" ./compile.sh > compile.log 2>&1 &
 cpid=$!
+t0=${BSD_T0:-$(date +%s)}
 while kill -0 "$cpid" 2>/dev/null; do
-	sleep 300
+	if [ "$PAUSE_AFTER" -gt 0 ] && [ $(($(date +%s) - t0)) -ge "$PAUSE_AFTER" ]; then
+		echo "=== $PAUSE_AFTER 秒経ったので止めて、disk cache を渡す"
+		kill "$cpid" 2>/dev/null || true
+		# VM の中の java は全部この build の物
+		pkill -9 java || true
+		sleep 5
+		rm -rf "$DISK_CACHE/tmp"
+		du -sh "$DISK_CACHE"
+		tar -C "$DISK_CACHE" -cf "$RESUME_DIR/disk-cache.tar" .
+		touch "$RESUME_DIR/PAUSED"
+		echo "RESULT paused $OS: 続きは次の区切りで"
+		exit 0
+	fi
+	[ "$PAUSE_AFTER" -gt 0 ] && sleep 60 || sleep 300
 	kill -0 "$cpid" 2>/dev/null || break
 	p=$(tr '\r' '\n' < compile.log | tr -d '\033' | sed 's/\[[0-9;]*[A-Za-z]//g' |
 	    grep -o '\[[0-9,]* / [0-9,]*\].*' | tail -1 | cut -c1-160)

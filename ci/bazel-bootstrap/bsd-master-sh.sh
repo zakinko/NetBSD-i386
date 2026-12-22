@@ -4,6 +4,7 @@
 #
 # 使い方: bsd-master-sh.sh <dist.zip>   (GITHUB_WORKSPACE が要る)
 set -eu
+BSD_T0=$(date +%s); export BSD_T0
 # dist の隣に no_bash が在れば bash を入れない (bash の無い箱で測る)
 BASH_PKG=bash
 [ -f "$(dirname "$1")/no_bash" ] && BASH_PKG=
