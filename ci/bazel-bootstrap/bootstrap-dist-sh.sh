@@ -251,7 +251,16 @@ OpenBSD|NetBSD|DragonFly)
 		RR='"//toolchain_local:rules_rust-bsd.patch"'
 		# @platforms//os:dragonfly は platforms #143 (上で差している) が足す
 		[ "$OS" = DragonFly ] && RR="$RR, \"//toolchain_local:rules_rust-dragonfly.patch\""
-		printf '\nsingle_version_override(\n    module_name = "bazel_lib",\n    patch_strip = 1,\n    patches = ["//toolchain_local:bazel_lib-bsd.patch"],\n)\nrules_rust.patch(\n    patches = [%s],\n    strip = 1,\n)\n' "$RR" >> MODULE.bazel
+		# bazel_lib 3.9.0 は NetBSD / OpenBSD / DragonFly を自分で知っている
+		# (repo_utils.bzl)。それより前の版にだけ当て物を差す。3.9.0 に差すと
+		# 当たらずに落ちる (run 50949530476、#33492 を載せた枝)
+		BL=$(grep -o 'name = "bazel_lib", version = "[^"]*"' MODULE.bazel | sed 's/.*version = "//; s/"//')
+		case "$BL" in
+		[0-2].*|3.[0-8].*)
+			printf '\nsingle_version_override(\n    module_name = "bazel_lib",\n    patch_strip = 1,\n    patches = ["//toolchain_local:bazel_lib-bsd.patch"],\n)\n' >> MODULE.bazel ;;
+		*)	echo "bazel_lib $BL は BSD を知っているので当て物を差さない" ;;
+		esac
+		printf '\nrules_rust.patch(\n    patches = [%s],\n    strip = 1,\n)\n' "$RR" >> MODULE.bazel
 	fi ;;
 esac
 
@@ -261,7 +270,10 @@ esac
 case "$OS" in
 MidnightBSD)
 	echo "=== MidnightBSD: build_unix_jni.sh に腕を足す"
-	patch -p1 -f -i "$CI_DIR/midnightbsd/build_unix_jni-midnightbsd.patch" </dev/null
+	# master のままの枝 (bash) は FLAGS+=( ) の書き方なので .bash の方を当てる
+	BJ=
+	head -1 scripts/bootstrap/build_unix_jni.sh | grep -q bash && BJ=.bash
+	patch -p1 -f -i "$CI_DIR/midnightbsd/build_unix_jni-midnightbsd$BJ.patch" </dev/null
 	# os.name が "MidnightBSD" なので OS.java が UNKNOWN に落ち、Linux の
 	# source と constraint が選ばれて unix_jni_linux.cc が sys/xattr.h を
 	# 探して落ちる (run 35736537908)。FreeBSD 派生なので FreeBSD と答えさせる

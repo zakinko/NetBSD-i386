@@ -1,0 +1,11 @@
+--- a/scripts/bootstrap/build_unix_jni.sh
++++ b/scripts/bootstrap/build_unix_jni.sh
+@@ -49,7 +49,7 @@
+   SOURCES+=(src/main/native/unix_jni_bsd.cc)
+   FLAGS+=("-I${JAVA_HOME}/include/openbsd")
+   ;;
+-freebsd)
++freebsd|midnightbsd)
+   SOURCES+=(src/main/native/unix_jni_bsd.cc)
+   FLAGS+=("-I${JAVA_HOME}/include/freebsd")
+   ;;
