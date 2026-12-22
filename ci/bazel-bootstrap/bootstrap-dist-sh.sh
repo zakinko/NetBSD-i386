@@ -142,6 +142,23 @@ NetBSD|DragonFly)
 	# 同じ形で足す (src/conditions から unix_jni_bsd.cc まで)
 	if [ "$OS" = DragonFly ]; then
 		patch -p1 -f -i "$NB/bazel-dragonfly.patch" </dev/null
+		# rules_rs の triple の一覧に DragonFly が無く、crate が全部
+		# incompatible になって protobuf の Rust の toolchain が
+		# ProtoLangToolchainInfo を持たない (run 50956814023)。bazel が既に
+		# rules_rs に override を持つので、その patches に差し込む
+		mkdir -p toolchain_local
+		cp "$CI_DIR/rules_rs-dragonfly.patch" toolchain_local/
+		awk '
+			/module_name = "rules_rs"/ { inrr = 1 }
+			inrr && /patches = \[/ {
+				print
+				print "        \"//toolchain_local:rules_rs-dragonfly.patch\","
+				inrr = 0
+				next
+			}
+			{ print }
+		' MODULE.bazel > MODULE.bazel.new && mv MODULE.bazel.new MODULE.bazel
+		grep -q 'rules_rs-dragonfly.patch' MODULE.bazel || { echo "rules_rs の override に差せなかった"; exit 1; }
 	fi
 	# NetBSD の patch(1) は "new file mode 100755" を見ないので、当て物が作った
 	# script に実行の印が付かず、sh_binary が「実行できない」と言って落ちる
