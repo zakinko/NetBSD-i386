@@ -855,6 +855,15 @@ if [ -n "$RJ_PATCH" ]; then
 		# host の OS 検出 (platforms の _translate_os) も NetBSD を知らない
 		cp "$CI_DIR/netbsd/platforms-pr142-pr143.patch" platforms-local.patch
 		printf 'single_version_override(\n    module_name = "platforms",\n    patch_strip = 1,\n    patches = ["//:platforms-local.patch"],\n)\n' >> MODULE.bazel ;;
+	MidnightBSD)
+		# bootstrap の時と同じ二つがここでも要る。platforms は host の os を、
+		# rules_go は GOOS を freebsd と読ませる。rules_go の方が無いと
+		# "no such target '@@rules_go+//go/toolchain:midnightbsd'" で落ちる
+		# (run 51034632478)
+		cp "$CI_DIR/midnightbsd/platforms-midnightbsd.patch" platforms-local.patch
+		cp "$CI_DIR/midnightbsd/rules_go-midnightbsd.patch" rules_go-local.patch
+		RG=$(grep -o 'name = "rules_go", version = "[^"]*"' "$WORK/dist/MODULE.bazel" | sed 's/.*version = "//; s/"//')
+		printf 'single_version_override(\n    module_name = "platforms",\n    patch_strip = 1,\n    patches = ["//:platforms-local.patch"],\n)\nsingle_version_override(\n    module_name = "rules_go",\n    version = "%s",\n    patch_strip = 1,\n    patches = ["//:rules_go-local.patch"],\n)\n' "$RG" >> MODULE.bazel ;;
 	esac
 fi
 cat > p/BUILD <<'B'
