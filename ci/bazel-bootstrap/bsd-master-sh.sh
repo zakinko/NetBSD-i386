@@ -20,7 +20,7 @@ MidnightBSD)
 	# ようになった (run 50923819497)。rc ではなく入った物で判断する
 	# mport に -y は無く、package の名前と取られる ("Package -y not found")
 	mport install openjdk25 zip unzip python3 $BASH_PKG git patch rust </dev/null || echo "mport install: rc=$?"
-	for t in /usr/local/openjdk25/bin/javac /usr/local/bin/zip /usr/local/bin/unzip /usr/local/bin/python3 /usr/local/bin/git /usr/local/bin/patch /usr/local/bin/rustc; do
+	for t in /usr/local/openjdk25/bin/javac /usr/local/bin/zip /usr/local/bin/unzip /usr/local/bin/python3 /usr/local/bin/git /usr/local/bin/gpatch /usr/local/bin/rustc; do
 		[ -x "$t" ] || { echo "mport: $t が入っていない"; exit 1; }
 	done
 	JAVA_HOME=/usr/local/openjdk25
