@@ -24,6 +24,10 @@ on:
         description: '回す試験の target'
         type: string
         default: '//base/... //storage/... //converter/... //dictionary/... //data_manager/... //rewriter/... //prediction/... //engine/... //session/...'
+      warn:
+        description: '空でなければ、試験の代わりに mozc の source をこの warning 付きで組む (コンマ区切り)'
+        type: string
+        default: ''
 
 concurrency:
   group: mozc-be-bazel-${{ inputs.mozc_ref }}-${{ inputs.arch }}
@@ -41,6 +45,7 @@ jobs:
       REF: ${{ inputs.mozc_ref }}
       ARCH: ${{ inputs.arch }}
       TARGETS: ${{ inputs.targets }}
+      WARN: ${{ inputs.warn }}
     steps:
       - name: mozc の木
         run: |
@@ -72,6 +77,15 @@ jobs:
           fi
           echo "$X" > ../../flags
           set +e
+          if [ -n "$WARN" ]; then
+            D='^(base|storage|converter|dictionary|data_manager|rewriter|prediction|server)/.*'
+            bazel build -c opt --keep_going $X --per_file_copt="$D@$WARN" --host_per_file_copt="$D@$WARN" $TARGETS > ../../test.log 2>&1
+            rc=$?
+            echo "rc=$rc" >> ../../test.log
+            grep -c 'warning:' ../../test.log
+            tail -5 ../../test.log
+            exit $rc
+          fi
           bazel test -c opt --keep_going --test_output=errors --test_summary=short $X $TARGETS > ../../test.log 2>&1
           rc=$?
           echo "rc=$rc" >> ../../test.log
@@ -79,7 +93,7 @@ jobs:
           exit $rc
 
       - name: dataset の sha256 (生成 tool が host の endian に依らないか)
-        if: always()
+        if: always() && inputs.warn == ''
         working-directory: mozc/src
         run: |
           X=$(cat ../../flags)
