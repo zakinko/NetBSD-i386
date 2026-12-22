@@ -307,6 +307,12 @@ AR
 	chmod +x "$HOME/bin/ar-params"
 	export AR="$HOME/bin/ar-params"
 	EXTRA_BAZEL_ARGS="$EXTRA_BAZEL_ARGS --repo_env=AR=$AR"
+	# rules_cc の既定は -lstdc++ で、rustc はそれを -Bstatic の後ろに置く。
+	# MidnightBSD の base には繋がる libstdc++ が無く "unable to find library
+	# -lstdc++" で落ちる (run 51022929358)。base の C++ は libc++ なので教える
+	ls -l /usr/lib/lib*c++* /usr/lib/libcxxrt* 2>/dev/null || :
+	export BAZEL_LINKLIBS=-lc++:-lm
+	EXTRA_BAZEL_ARGS="$EXTRA_BAZEL_ARGS --repo_env=BAZEL_LINKLIBS=$BAZEL_LINKLIBS"
 	# host platform の os 制約は platforms の extension が os.name から決める。
 	# "midnightbsd" はどれにも当たらず制約無しになり、select が全部 linux の
 	# 既定へ落ちる (run 35745771678)。freebsd と答えさせる
