@@ -286,6 +286,27 @@ MidnightBSD)
 	# いないと言って落ちる、run 35741255342)。macOS で既にしているのと同じく、
 	# 踏み台を建てる間だけ切る
 	EXTRA_BAZEL_ARGS="$EXTRA_BAZEL_ARGS --features=-layering_check"
+	# MidnightBSD 4.0 の /usr/bin/ar は elftoolchain の ar で、bazel が渡す
+	# @params を "invalid option -- @" と断る (run 51015757814)。FreeBSD は
+	# llvm-ar なので通る。@file を一行一引数に開いてから呼ぶ包みを AR にする
+	mkdir -p "$HOME/bin"
+	cat > "$HOME/bin/ar-params" <<'AR'
+#!/bin/sh
+for a; do
+	shift
+	case "$a" in
+	@*)	while IFS= read -r l || [ -n "$l" ]; do
+			case "$l" in \'*\') l=${l#\'}; l=${l%\'} ;; esac
+			set -- "$@" "$l"
+		done < "${a#@}" ;;
+	*)	set -- "$@" "$a" ;;
+	esac
+done
+exec /usr/bin/ar "$@"
+AR
+	chmod +x "$HOME/bin/ar-params"
+	export AR="$HOME/bin/ar-params"
+	EXTRA_BAZEL_ARGS="$EXTRA_BAZEL_ARGS --repo_env=AR=$AR"
 	# host platform の os 制約は platforms の extension が os.name から決める。
 	# "midnightbsd" はどれにも当たらず制約無しになり、select が全部 linux の
 	# 既定へ落ちる (run 35745771678)。freebsd と答えさせる
