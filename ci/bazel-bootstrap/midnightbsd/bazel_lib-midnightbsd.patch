@@ -1,0 +1,11 @@
+--- a/lib/private/repo_utils.bzl
++++ b/lib/private/repo_utils.bzl
+@@ -10,7 +10,7 @@
+ 
+ def _is_freebsd(rctx):
+     """Returns true if the host operating system is FreeBSD"""
+-    return rctx.os.name.lower().startswith("freebsd")
++    return rctx.os.name.lower().startswith("freebsd") or rctx.os.name.lower().startswith("midnightbsd")
+ 
+ def _is_netbsd(rctx):
+     """Returns true if the host operating system is NetBSD"""

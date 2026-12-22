@@ -611,6 +611,25 @@ jobs:
           echo "host: $(uname -m)  runner: ${{ runner.arch }}"
           ls -l /dev/kvm 2>&1 || echo "/dev/kvm が無い。guest は TCG で走る"
           grep -c . /proc/cpuinfo >/dev/null && nproc
+      # guest は TCG の -cpu max で走り、SVE を持つ。FreeBSD の kernel が割り込みの
+      # 後に SVE の上位を保存し損ね、Stage 2 の java が JIT の code の中で SIGSEGV
+      # になった (run 50956814023 の freebsd-arm64、-XX:UseSVE=0 でも同じ)。
+      # anyvm は qemu を PATH で引くので、前に wrapper を置いて SVE を切る
+      - name: qemu の -cpu に sve=off を足す
+        run: |
+          sudo tee /usr/local/bin/qemu-system-aarch64 >/dev/null <<'W'
+          #!/bin/sh
+          prev=
+          for a; do
+            shift
+            [ "$prev" = -cpu ] && case "$a" in max*) a="$a,sve=off" ;; esac
+            set -- "$@" "$a"; prev=$a
+          done
+          echo "qemu-system-aarch64 $*" >> "$HOME/qemu-args.log"
+          exec /usr/bin/qemu-system-aarch64 "$@"
+          W
+          sudo chmod 755 /usr/local/bin/qemu-system-aarch64
+          command -v qemu-system-aarch64
       - uses: vmactions/freebsd-vm@v1
         with:
           arch: aarch64
@@ -640,6 +659,25 @@ jobs:
           echo "host: $(uname -m)  runner: ${{ runner.arch }}"
           ls -l /dev/kvm 2>&1 || echo "/dev/kvm が無い。guest は TCG で走る"
           grep -c . /proc/cpuinfo >/dev/null && nproc
+      # guest は TCG の -cpu max で走り、SVE を持つ。FreeBSD の kernel が割り込みの
+      # 後に SVE の上位を保存し損ね、Stage 2 の java が JIT の code の中で SIGSEGV
+      # になった (run 50956814023 の freebsd-arm64、-XX:UseSVE=0 でも同じ)。
+      # anyvm は qemu を PATH で引くので、前に wrapper を置いて SVE を切る
+      - name: qemu の -cpu に sve=off を足す
+        run: |
+          sudo tee /usr/local/bin/qemu-system-aarch64 >/dev/null <<'W'
+          #!/bin/sh
+          prev=
+          for a; do
+            shift
+            [ "$prev" = -cpu ] && case "$a" in max*) a="$a,sve=off" ;; esac
+            set -- "$@" "$a"; prev=$a
+          done
+          echo "qemu-system-aarch64 $*" >> "$HOME/qemu-args.log"
+          exec /usr/bin/qemu-system-aarch64 "$@"
+          W
+          sudo chmod 755 /usr/local/bin/qemu-system-aarch64
+          command -v qemu-system-aarch64
       - uses: vmactions/openbsd-vm@v1
         with:
           arch: aarch64

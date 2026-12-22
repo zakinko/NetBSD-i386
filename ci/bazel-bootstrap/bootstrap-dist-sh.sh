@@ -320,6 +320,20 @@ single_version_override(
     patches = ["//toolchain_local:rules_go-midnightbsd.patch"],
 )
 MOD
+	# bazel_lib の repo_utils も os.name "midnightbsd" を知らず "unrecognized os"
+	# で落ちる (run 50956814023)。FreeBSD と答えさせる
+	if grep -q 'name = "bazel_lib"' MODULE.bazel; then
+		cp "$CI_DIR/midnightbsd/bazel_lib-midnightbsd.patch" toolchain_local/
+		cat >> MODULE.bazel <<MOD
+
+# MidnightBSD is a FreeBSD derivative bazel_lib does not know (CI only).
+single_version_override(
+    module_name = "bazel_lib",
+    patch_strip = 1,
+    patches = ["//toolchain_local:bazel_lib-midnightbsd.patch"],
+)
+MOD
+	fi
 	;;
 esac
 
