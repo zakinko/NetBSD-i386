@@ -11,6 +11,7 @@ REPO=${REPO:-https://github.com/zakinko/bazel.git}
 BRANCH=${BRANCH:-posix-sh-v2}
 BAZEL_VER=${BAZEL_VER:-9.2.0}
 WORK=${WORK:-$PWD/make-dist-work}
+CI_DIR=$(cd "$(dirname "$0")" && pwd)
 
 "${JAVA_HOME:?}/bin/javac" -version
 case "$(uname -sm)" in
@@ -28,6 +29,24 @@ for f in compile.sh scripts/bootstrap/*.sh src/main/cpp/generate_jvm_module_opti
          src/merge_zip_files.sh src/zip_files.sh src/package-bazel.sh tools/genrule/genrule-setup.sh; do
 	printf '%-50s %s\n' "$f" "$(head -1 "$f")"
 done
+# crate の triple に DragonFly を挙げた枝は、rules_rs がその triple を知らないと
+# dist を作る段で "no such target ...config:x86_64-unknown-dragonfly" で落ちる
+# (run 51013667810)。bazel の rules_rs の override に当て物を足し、dist にも入れる
+if grep -q '"x86_64-unknown-dragonfly"' MODULE.bazel && ! grep -q 'rules_rs-dragonfly.patch' MODULE.bazel; then
+	cp "$CI_DIR/rules_rs-dragonfly.patch" third_party/
+	awk '
+		/module_name = "rules_rs"/ { inrr = 1 }
+		inrr && /patches = \[/ {
+			print
+			print "        \"//third_party:rules_rs-dragonfly.patch\","
+			inrr = 0
+			next
+		}
+		{ print }
+	' MODULE.bazel > MODULE.bazel.new && mv MODULE.bazel.new MODULE.bazel
+	grep -q 'rules_rs-dragonfly.patch' MODULE.bazel || { echo "rules_rs の override に差せなかった"; exit 1; }
+	echo "rules_rs に DragonFly の triple の当て物を差した"
+fi
 "$WORK/bazel" build //:bazel-distfile > "$WORK/distfile.log" 2>&1 \
 	|| { echo "dist archive が作れない"; tail -40 "$WORK/distfile.log"; exit 1; }
 cp bazel-bin/bazel-distfile.zip "$OUT"

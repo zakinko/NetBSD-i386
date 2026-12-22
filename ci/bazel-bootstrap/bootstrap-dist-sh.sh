@@ -428,7 +428,7 @@ single_version_override(
 MOD
 fi
 
-if grep -q '"x86_64-unknown-dragonfly"' MODULE.bazel; then
+if grep -q '"x86_64-unknown-dragonfly"' MODULE.bazel && ! grep -q 'rules_rs-dragonfly.patch' MODULE.bazel; then
 	# rules_rs の triple の一覧に DragonFly が無く、DragonFly では crate が全部
 	# incompatible になって protobuf の Rust の toolchain が
 	# ProtoLangToolchainInfo を持たない (run 50956814023)。crate の triple に
