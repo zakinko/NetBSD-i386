@@ -11,8 +11,10 @@ on:
       arch: { description: 'aarch64 か x86_64', type: string, default: aarch64 }
       release: { description: 'OS の release', type: string, default: '15.1' }
       pause: { description: '区切りの秒数 (VM の中で数える)', type: number, default: 17400 }
+      from_run: { description: '四つで終わらなかった run の番号。その最後の disk cache から続ける', type: string, default: '' }
 permissions:
   contents: read
+  actions: read
 concurrency:
   group: bazel-bsd-resume-${{ inputs.branch }}-${{ inputs.os }}-${{ inputs.arch }}
   cancel-in-progress: true
@@ -22,7 +24,20 @@ jobs:
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
+      # 続きから。dist と class も前の run の物を使う。作り直すと cache が当たらない
+      - name: 前の run の成果物
+        if: ${{ inputs.from_run != '' }}
+        env: { GH_TOKEN: '${{ github.token }}', FROM: '${{ inputs.from_run }}' }
+        run: |
+          for a in master-sh-dist stage1-classes disk-cache-4; do
+            gh run download "$FROM" -R "$GITHUB_REPOSITORY" -n "$a" -D .
+          done
+          ls -l bazel-distfile.zip stage1-classes.tar disk-cache.tar
+      - uses: actions/upload-artifact@v4
+        if: ${{ inputs.from_run != '' }}
+        with: { name: disk-cache-carry, path: disk-cache.tar, retention-days: 2, compression-level: 1, if-no-files-found: error }
       - id: head
+        if: ${{ inputs.from_run == '' }}
         run: |
           sha=$(git ls-remote https://github.com/zakinko/bazel.git "refs/heads/${{ inputs.branch }}" | cut -f1)
           [ -n "$sha" ] || { echo "枝が見つからない"; exit 1; }
@@ -30,15 +45,18 @@ jobs:
       # 鍵は bazel-master-sh.yml と同じ。向こうで作った dist をそのまま使う
       - uses: actions/cache@v4
         id: dist-cache
+        if: ${{ inputs.from_run == '' }}
         with:
           path: bazel-distfile.zip
           key: dist-${{ steps.head.outputs.sha }}-${{ hashFiles('ci/bazel-bootstrap/make-master-dist.sh') }}
       - uses: actions/setup-java@v4
+        if: ${{ inputs.from_run == '' }}
         with: { distribution: temurin, java-version: '25' }
-      - if: steps.dist-cache.outputs.cache-hit != 'true'
+      - if: ${{ inputs.from_run == '' && steps.dist-cache.outputs.cache-hit != 'true' }}
         run: sh ci/bazel-bootstrap/make-master-dist.sh "$GITHUB_WORKSPACE/bazel-distfile.zip"
         env: { BRANCH: '${{ inputs.branch }}' }
-      - run: sh ci/bazel-bootstrap/stage1-classes.sh "$GITHUB_WORKSPACE/bazel-distfile.zip" "$GITHUB_WORKSPACE/stage1-classes.tar"
+      - if: ${{ inputs.from_run == '' }}
+        run: sh ci/bazel-bootstrap/stage1-classes.sh "$GITHUB_WORKSPACE/bazel-distfile.zip" "$GITHUB_WORKSPACE/stage1-classes.tar"
       - uses: actions/upload-artifact@v4
         with: { name: master-sh-dist, path: bazel-distfile.zip, retention-days: 3 }
       - uses: actions/upload-artifact@v4
@@ -46,26 +64,26 @@ jobs:
   seg1:
     needs: dist
     uses: ./.github/workflows/bazel-bsd-segment.yml
-    with: { n: 1, os: '${{ inputs.os }}', arch: '${{ inputs.arch }}', release: '${{ inputs.release }}', pause: '${{ fromJSON(inputs.pause) }}' }
+    with: { n: 1, prev: "${{ inputs.from_run != '' && 'carry' || '' }}", os: '${{ inputs.os }}', arch: '${{ inputs.arch }}', release: '${{ inputs.release }}', pause: '${{ fromJSON(inputs.pause) }}' }
   seg2:
     needs: seg1
     if: ${{ needs.seg1.outputs.state == 'paused' }}
     uses: ./.github/workflows/bazel-bsd-segment.yml
-    with: { n: 2, prev: 1, os: '${{ inputs.os }}', arch: '${{ inputs.arch }}', release: '${{ inputs.release }}', pause: '${{ fromJSON(inputs.pause) }}' }
+    with: { n: 2, prev: '1', os: '${{ inputs.os }}', arch: '${{ inputs.arch }}', release: '${{ inputs.release }}', pause: '${{ fromJSON(inputs.pause) }}' }
   seg3:
     needs: seg2
     if: ${{ needs.seg2.outputs.state == 'paused' }}
     uses: ./.github/workflows/bazel-bsd-segment.yml
-    with: { n: 3, prev: 2, os: '${{ inputs.os }}', arch: '${{ inputs.arch }}', release: '${{ inputs.release }}', pause: '${{ fromJSON(inputs.pause) }}' }
+    with: { n: 3, prev: '2', os: '${{ inputs.os }}', arch: '${{ inputs.arch }}', release: '${{ inputs.release }}', pause: '${{ fromJSON(inputs.pause) }}' }
   seg4:
     needs: seg3
     if: ${{ needs.seg3.outputs.state == 'paused' }}
     uses: ./.github/workflows/bazel-bsd-segment.yml
-    with: { n: 4, prev: 3, os: '${{ inputs.os }}', arch: '${{ inputs.arch }}', release: '${{ inputs.release }}', pause: '${{ fromJSON(inputs.pause) }}' }
+    with: { n: 4, prev: '3', os: '${{ inputs.os }}', arch: '${{ inputs.arch }}', release: '${{ inputs.release }}', pause: '${{ fromJSON(inputs.pause) }}' }
   verdict:
     needs: seg4
     if: ${{ needs.seg4.outputs.state == 'paused' }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - run: echo "四つの区切りで終わらなかった"; exit 1
+      - run: echo "四つの区切りで終わらなかった。from_run に $GITHUB_RUN_ID を渡して続ける"; exit 1

@@ -5,8 +5,8 @@ on:
   workflow_call:
     inputs:
       n: { type: number, required: true }
-      # 式は引き算ができないので、前の番号は呼ぶ側が渡す
-      prev: { type: number, default: 0 }
+      # disk-cache-<prev> を引き継ぐ。式は引き算ができないので呼ぶ側が渡す
+      prev: { type: string, default: '' }
       os: { type: string, required: true }
       arch: { type: string, required: true }
       release: { type: string, required: true }
@@ -30,7 +30,7 @@ jobs:
       - uses: actions/download-artifact@v4
         with: { name: stage1-classes, path: master-sh-dist }
       - name: 前の区切りの disk cache
-        if: ${{ inputs.prev > 0 }}
+        if: ${{ inputs.prev != '' }}
         uses: actions/download-artifact@v4
         with: { name: 'disk-cache-${{ inputs.prev }}', path: master-sh-dist }
       - run: echo "${{ inputs.pause }}" > master-sh-dist/pause_after; ls -l master-sh-dist; df -h .
