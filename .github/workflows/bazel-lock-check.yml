@@ -1,0 +1,43 @@
+# bazel の枝の MODULE.bazel.lock が、その枝の .bazelversion の bazel で
+# 作り直しても変わらないかを見る。変わるなら差と新しい lock を残す。
+name: bazel-lock-check
+
+on:
+  workflow_dispatch:
+    inputs:
+      repo:
+        description: 'owner/name'
+        type: string
+        default: 'zakinko/bazel'
+      ref:
+        description: '枝か commit'
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  lock:
+    name: lock ${{ inputs.ref }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      REPO: ${{ inputs.repo }}
+      REF: ${{ inputs.ref }}
+    steps:
+      - run: |
+          git init -q src && cd src
+          git fetch -q --depth 1 "https://github.com/$REPO.git" "$REF"
+          git checkout -q FETCH_HEAD
+          git log -1 --format='%H %s'
+          v=$(cat .bazelversion); echo "bazel $v"
+          curl -fsSL -o ../bazel "https://github.com/bazelbuild/bazel/releases/download/$v/bazel-$v-linux-x86_64"
+          chmod +x ../bazel
+          ../bazel mod deps --lockfile_mode=update > /dev/null
+          if git diff --quiet; then echo "LOCK OK"; else echo "LOCK 変わった"; git diff | cat; fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: lock
+          path: src/MODULE.bazel.lock
+          retention-days: 7

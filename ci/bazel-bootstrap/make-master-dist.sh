@@ -29,9 +29,6 @@ for f in compile.sh scripts/bootstrap/*.sh src/main/cpp/generate_jvm_module_opti
          src/merge_zip_files.sh src/zip_files.sh src/package-bazel.sh tools/genrule/genrule-setup.sh; do
 	printf '%-50s %s\n' "$f" "$(head -1 "$f")"
 done
-# 載せ直した枝の lock が MODULE.bazel と合っているか。合わなければ差を見せて続ける
-"$WORK/bazel" mod deps --lockfile_mode=update > "$WORK/lock.log" 2>&1 || tail -20 "$WORK/lock.log"
-if git diff --quiet MODULE.bazel.lock; then echo "LOCK OK"; else echo "LOCK 変わった"; git diff MODULE.bazel.lock | head -150; fi
 # crate の triple に DragonFly を挙げた枝は、rules_rs がその triple を知らないと
 # dist を作る段で "no such target ...config:x86_64-unknown-dragonfly" で落ちる
 # (run 51013667810)。bazel の rules_rs の override に当て物を足し、dist にも入れる
