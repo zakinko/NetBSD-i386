@@ -1,6 +1,6 @@
 # shell の選び方を触った枝で、bazel 自身の試験を回す。
 #
-# bazel-master-sh.yml は bootstrap して煙試験まで見るが、bazel の unit test は
+# bazel-master-sh.yml は bootstrap して smoke test まで見るが、bazel の unit test は
 # 一つも走らせていない。shell の選び方は
 #
 #   ShellConfiguration.getShellExecutable(OS)      genrule が呼ぶ側

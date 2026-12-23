@@ -87,7 +87,7 @@ built() {
 smoke_test() {
 	bz=$srcdir/$(cd "$srcdir" && bazel_bin)
 	cache="$srcdir/derived/repository_cache"
-	echo "=== 煙試験: 建った bazel で小さな workspace を建てて走らせる"
+	echo "=== smoke test: 建った bazel で小さな workspace を建てて走らせる"
 	rm -rf "$WORK/smoke"
 	mkdir -p "$WORK/smoke/p"
 	cat > "$WORK/smoke/MODULE.bazel" <<'EOF'

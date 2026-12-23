@@ -1,5 +1,5 @@
 #!/bin/sh
-# 手元にある dist archive を、$SH_BIN だけで bootstrap し、出来た bazel で煙試験
+# 手元にある dist archive を、$SH_BIN だけで bootstrap し、出来た bazel で smoke test
 # まで通す。dist は make-master-dist.sh が枝から作った物 (OS に依らない)。
 #
 # 使い方: bootstrap-dist-sh.sh <dist.zip>
@@ -11,7 +11,7 @@
 #   EXTRA_PATCH  dist に当てる当て物 (Alpine の musl 用など)
 #   dist.zip の隣に rj_stub という file が在れば、rules_java の java_binary の
 #   起動 stub を POSIX sh にする当て物 (rules_java-posix-stub.patch) を、
-#   bootstrap と煙試験の両方の rules_java に差す
+#   bootstrap と smoke test の両方の rules_java に差す
 #   rc_stub が在れば、rules_cc の generate_system_module_map.sh (clang のとき
 #   cc_configure が呼ぶ) を POSIX sh にする当て物を同じく差す
 #   JAVA_HOME    必須
@@ -129,6 +129,11 @@ fi
 case "$OS" in
 NetBSD|DragonFly)
 	NB=$CI_DIR/netbsd
+	# 枝が #31290 を持っていれば、PR の中身そのものを測りたいので当て物を省く
+	if grep -q '"//src/conditions:netbsd"' src/BUILD; then
+		[ "$OS" = NetBSD ] || { echo "枝が #31290 を持つときの DragonFly の当て物は無い"; exit 1; }
+		echo "=== NetBSD: 枝が #31290 を持っているので、module の当て物だけ差す"
+	else
 	echo "=== NetBSD/DragonFly: bazel #31290 と module の当て物を差す"
 	patch -p1 -f -i "$NB/bazel-31290-netbsd.patch" </dev/null
 	# build_unix_jni.sh は、sh 化した枝と master のままの枝で書き方が違う
@@ -142,6 +147,7 @@ NetBSD|DragonFly)
 	# 同じ形で足す (src/conditions から unix_jni_bsd.cc まで)
 	if [ "$OS" = DragonFly ]; then
 		patch -p1 -f -i "$NB/bazel-dragonfly.patch" </dev/null
+	fi
 	fi
 	# NetBSD の patch(1) は "new file mode 100755" を見ないので、当て物が作った
 	# script に実行の印が付かず、sh_binary が「実行できない」と言って落ちる
@@ -228,7 +234,7 @@ single_version_override(
 go_sdk = use_extension("@rules_go//go:extensions.bzl", "go_sdk")
 go_sdk.host(name = "go_default_sdk")
 MOD
-	# 煙試験は dist の外の workspace なので、そこでは rules_java の当て物だけを
+	# smoke test は dist の外の workspace なので、そこでは rules_java の当て物だけを
 	# 差す (下の RJ_PATCH の道)。host の go は GOROOT で教える
 	EXTRA_BAZEL_ARGS="${EXTRA_BAZEL_ARGS:-} --repo_env=GOROOT=$(go env GOROOT 2>/dev/null || echo /usr/pkg/go126)"
 	;;
@@ -824,8 +830,8 @@ if [ -n "$BASHLOG" ]; then
 	echo "RESULT bash-calls $OS $n"
 fi
 
-echo "=== 煙試験"
-# 煙試験は dist の外の workspace なので、module の解決で BCR を引きに行く
+echo "=== smoke test"
+# smoke test は dist の外の workspace なので、module の解決で BCR を引きに行く
 # (bootstrap の方は dist の repository_cache で足りている)。NetBSD の VM では
 # そこが "No route to host" になった (run 35763299274)。箱に network が在るのか、
 # bazel の JVM だけが届かないのかを分けるために、先に素の取得で確かめる。
@@ -907,7 +913,7 @@ B
 printf '#include <cstdio>\nint main() { std::printf("cc-ok\\n"); return 0; }\n' > p/hello.cc
 printf 'public class Hello { public static void main(String[] a) { System.out.println("java-ok"); } }\n' > p/Hello.java
 # rules_java の遠隔 JDK と prebuilt (ijar, singlejar) は Linux glibc / macOS /
-# Windows の分しか配られていない。BSD と musl では java_binary の煙試験は
+# Windows の分しか配られていない。BSD と musl では java_binary の smoke test は
 # rules_java の platform 対応を測ることになり、この枝の話ではない。そこでは
 # local の JDK を指して試し、落ちても報告に留めて job は落とさない。
 JAVA_ARGS=""
@@ -929,7 +935,7 @@ done
 if [ "$rc" = 0 ]; then echo "RESULT smoke $OS OK: genrule と cc と java が走った"; fi
 
 # rj_plain: 当て物も java の flag も無しで java_binary を走らせ、素の rules_java
-# の既定 toolchain がこの箱で何をするかを残す。上の煙試験は BSD と musl では
+# の既定 toolchain がこの箱で何をするかを残す。上の smoke test は BSD と musl では
 # rules_java に当て物を差し、--java_runtime_version=local_jdk を渡しているので、
 # 利用者が素で踏む所を通っていない。判定はしない (job を落とさない)。
 if [ -f "$(dirname "$DIST")/rj_plain" ]; then
@@ -939,7 +945,7 @@ if [ -f "$(dirname "$DIST")/rj_plain" ]; then
 	cp "$WORK/smoke/p/Hello.java" p/
 	printf 'load("@rules_java//java:java_binary.bzl", "java_binary")\njava_binary(name = "hello_java", srcs = ["Hello.java"], main_class = "Hello")\n' > p/BUILD
 	# 三通り: 何も渡さない (利用者の素の状態) と、local の JDK を選ぶ flag
-	# だけを渡す (煙試験が当て物と一緒に渡している物)。後者で落ちる所が、
+	# だけを渡す (smoke test が当て物と一緒に渡している物)。後者で落ちる所が、
 	# flag では避けられず rules_java の側で直すべき所になる。fix は flags に
 	# 上流へ出す当て物 (rules_java-default-runtime.patch) だけを足したもの
 	for mode in none flags fix; do

@@ -2,7 +2,7 @@
 #
 # dist archive は OS に依らないので Linux で一度だけ作って artifact に上げ、
 # 各 OS はそれを落として自分の /bin/sh だけで bootstrap し、出来た bazel で
-# 煙試験まで通す。/bin/sh の実装が OS ごとに違うのが狙い:
+# smoke test まで通す。/bin/sh の実装が OS ごとに違うのが狙い:
 #
 #   Ubuntu    dash
 #   Alpine    busybox ash (musl。unix_jni.h の stat64 の当て物が要る)
@@ -75,7 +75,7 @@ on:
         type: boolean
         default: false
       rj_plain:
-        description: '煙試験の後に、当て物も java の flag も無しで java_binary を走らせて記録する'
+        description: 'smoke test の後に、当て物も java の flag も無しで java_binary を走らせて記録する'
         type: boolean
         default: false
       rj_commit:
