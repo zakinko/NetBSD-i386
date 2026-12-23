@@ -78,7 +78,7 @@ jobs:
           echo "$X" > ../../flags
           set +e
           if [ -n "$WARN" ]; then
-            D='^(base|storage|converter|dictionary|data_manager|rewriter|prediction|server)/.*'
+            D='^(base|ipc|storage|converter|dictionary|data_manager|rewriter|prediction|server)/.*'
             bazel build -c opt --keep_going $X --per_file_copt="$D@$WARN" --host_per_file_copt="$D@$WARN" $TARGETS > ../../test.log 2>&1
             rc=$?
             echo "rc=$rc" >> ../../test.log
