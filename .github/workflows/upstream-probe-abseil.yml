@@ -1,0 +1,60 @@
+# abseil の全試験を BSD 四つで、master と直しの二つについて回す。dispatch だけ。
+name: upstream-probe-abseil
+on:
+  workflow_dispatch:
+    inputs:
+      head: { description: 'zakinko/abseil-cpp の commit', required: true }
+      base: { description: 'upstream の commit', required: true }
+permissions:
+  contents: read
+jobs:
+  test:
+    name: ${{ matrix.os }} ${{ matrix.rev }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [netbsd, freebsd, openbsd, dragonflybsd]
+        rev: [base, head]
+    steps:
+      - uses: actions/checkout@v4
+      - name: source
+        run: |
+          set -e
+          git clone -q https://github.com/zakinko/abseil-cpp.git absl
+          git -C absl fetch -q https://github.com/abseil/abseil-cpp.git "${{ inputs.base }}"
+          git -C absl checkout -q "${{ matrix.rev == 'head' && inputs.head || inputs.base }}"
+          git -C absl log -1 --oneline
+          rm -rf absl/.git
+          git clone -q --depth 1 https://github.com/google/googletest.git gtest
+          git -C gtest log -1 --oneline
+          rm -rf gtest/.git
+      - if: matrix.os == 'netbsd'
+        uses: vmactions/netbsd-vm@v1
+        with:
+          mem: 12288
+          envs: 'GITHUB_WORKSPACE'
+          prepare: /usr/sbin/pkg_add cmake ninja-build
+          run: sh "$GITHUB_WORKSPACE/ci/upstream-probe/abseil.sh"
+      - if: matrix.os == 'freebsd'
+        uses: vmactions/freebsd-vm@v1
+        with:
+          mem: 12288
+          envs: 'GITHUB_WORKSPACE'
+          prepare: pkg install -y cmake-core ninja
+          run: sh "$GITHUB_WORKSPACE/ci/upstream-probe/abseil.sh"
+      - if: matrix.os == 'openbsd'
+        uses: vmactions/openbsd-vm@v1
+        with:
+          mem: 12288
+          envs: 'GITHUB_WORKSPACE'
+          prepare: pkg_add cmake ninja
+          run: sh "$GITHUB_WORKSPACE/ci/upstream-probe/abseil.sh"
+      - if: matrix.os == 'dragonflybsd'
+        uses: vmactions/dragonflybsd-vm@v1
+        with:
+          mem: 12288
+          envs: 'GITHUB_WORKSPACE'
+          prepare: pkg install -y cmake-core ninja gcc14
+          run: CC=gcc14 CXX=g++14 sh "$GITHUB_WORKSPACE/ci/upstream-probe/abseil.sh"

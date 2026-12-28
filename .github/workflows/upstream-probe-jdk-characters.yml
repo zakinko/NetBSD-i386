@@ -1,0 +1,87 @@
+# HotSpot の Characters を、Linux の gtest と NetBSD の libc で確かめる。dispatch だけ。
+name: upstream-probe-jdk-characters
+on:
+  workflow_dispatch:
+    inputs:
+      rev: { description: 'zakinko/jdk の commit', required: true }
+permissions:
+  contents: read
+jobs:
+  linux:
+    name: linux ${{ matrix.v }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        v: [pch, nopch]
+    steps:
+      - run: |
+          set -ex
+          git init -q jdk
+          git -C jdk fetch -q --depth 1 https://github.com/zakinko/jdk.git "${{ inputs.rev }}"
+          git -C jdk checkout -q FETCH_HEAD
+          git clone -q --depth 1 -b v1.14.0 https://github.com/google/googletest.git
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq libasound2-dev libcups2-dev libfontconfig1-dev libx11-dev libxext-dev libxrender-dev libxrandr-dev libxtst-dev libxt-dev > /dev/null
+          cat jdk/make/conf/github-actions.conf | grep LINUX_X64
+          . jdk/make/conf/github-actions.conf
+          curl -fsSL -o boot.tgz "$LINUX_X64_BOOT_JDK_URL"
+          echo "$LINUX_X64_BOOT_JDK_SHA256  boot.tgz" | sha256sum -c
+          mkdir boot && tar xzf boot.tgz -C boot --strip-components 1
+          cd jdk
+          X=
+          [ "${{ matrix.v }}" = nopch ] && X=--disable-precompiled-headers
+          bash configure --with-debug-level=fastdebug --with-boot-jdk=$PWD/../boot --with-gtest=$PWD/../googletest $X > c.log || { tail -40 c.log; exit 1; }
+          if [ "${{ matrix.v }}" = nopch ]; then
+            make hotspot
+          else
+            make test TEST=gtest:Characters
+            make test TEST=gtest:os
+          fi
+  netbsd:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - run: |
+          curl -fsSLO "https://raw.githubusercontent.com/zakinko/jdk/${{ inputs.rev }}/src/hotspot/share/utilities/characters.hpp"
+          sed -n '/^class Characters/,/^};/p' characters.hpp > cls.inc
+          cat > t.cpp <<'C'
+          #include <ctype.h>
+          #include <stdio.h>
+          #include <limits>
+          typedef unsigned short jchar;
+          namespace permit_forbidden_function {
+          #define F(n) inline int n(int c) { return ::n(c); }
+          F(isalnum) F(isalpha) F(isblank) F(iscntrl) F(isdigit) F(isgraph)
+          F(islower) F(isprint) F(ispunct) F(isspace) F(isupper) F(isxdigit)
+          F(tolower) F(toupper)
+          }
+          #include "cls.inc"
+          int main(int argc, char **) {
+            int bad = 0;
+            for (int b = 0; b <= 0xffff; b++) {
+              bool in = b <= 0xff;
+          #define T(n) bad += Characters::n((jchar)b) != (in && ::n(b) != 0); \
+              if (in) bad += Characters::n((char)b) != (::n(b) != 0);
+              T(isalnum) T(isalpha) T(isblank) T(iscntrl) T(isdigit) T(isgraph)
+              T(islower) T(isprint) T(ispunct) T(isspace) T(isupper) T(isxdigit)
+            }
+            bad += Characters::isprint(EOF) || Characters::tolower(EOF) != EOF;
+            printf("mismatches %d\n", bad);
+          #ifdef isascii
+            printf("isascii is a macro here\n");
+          #endif
+            fflush(stdout);
+            if (argc > 1) printf("raw %d\n", (isprint)(0x3042));
+            return bad != 0;
+          }
+          C
+          g++ -Wall -Wextra -Wconversion t.cpp -o l && ./l && ./l raw || true
+      - uses: vmactions/netbsd-vm@v1
+        with:
+          release: '11.1'
+          envs: 'GITHUB_WORKSPACE'
+          run: |
+            cd "$GITHUB_WORKSPACE" && uname -sr && g++ -Wall -Wextra t.cpp -o t && ./t
+            ./t raw; echo "raw rc=$?"
