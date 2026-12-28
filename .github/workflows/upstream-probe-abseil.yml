@@ -5,6 +5,7 @@ on:
     inputs:
       head: { description: 'zakinko/abseil-cpp の commit', required: true }
       base: { description: 'upstream の commit', required: true }
+      revs: { description: 'base と head のどれを回すか', default: '["base","head"]' }
 permissions:
   contents: read
 jobs:
@@ -15,8 +16,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [netbsd, freebsd, openbsd, dragonflybsd]
-        rev: [base, head]
+        os: [netbsd, freebsd, openbsd, dragonflybsd, linux]
+        rev: ${{ fromJSON(inputs.revs) }}
     steps:
       - uses: actions/checkout@v4
       - name: source
@@ -30,6 +31,10 @@ jobs:
           git clone -q --depth 1 https://github.com/google/googletest.git gtest
           git -C gtest log -1 --oneline
           rm -rf gtest/.git
+      - if: matrix.os == 'linux'
+        run: |
+          sudo apt-get install -y -qq ninja-build > /dev/null
+          sh ci/upstream-probe/abseil.sh
       - if: matrix.os == 'netbsd'
         uses: vmactions/netbsd-vm@v1
         with:
@@ -58,3 +63,22 @@ jobs:
           envs: 'GITHUB_WORKSPACE'
           prepare: pkg install -y cmake-core ninja gcc14
           run: CC=gcc14 CXX=g++14 sh "$GITHUB_WORKSPACE/ci/upstream-probe/abseil.sh"
+  each:
+    name: linux 途中の commit
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - run: |
+          set -e
+          sudo apt-get install -y -qq ninja-build > /dev/null
+          git clone -q https://github.com/zakinko/abseil-cpp.git absl
+          git -C absl fetch -q https://github.com/abseil/abseil-cpp.git "${{ inputs.base }}"
+          git clone -q --depth 1 https://github.com/google/googletest.git gtest
+          for c in $(git -C absl rev-list --reverse "${{ inputs.base }}..${{ inputs.head }}"); do
+            git -C absl checkout -q $c
+            cmake -S absl -B b -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_STANDARD=17 -DABSL_BUILD_TESTING=ON -DABSL_LOCAL_GOOGLETEST_DIR=$PWD/gtest > /dev/null
+            ninja -C b absl_str_format_convert_test absl_log_stripping_test absl_raw_logging_test absl_symbolize_test absl_time_zone_lookup_test > n.log 2>&1 || { tail -30 n.log; exit 1; }
+            grep -c 'warning:' n.log || true
+            git -C absl log -1 --oneline
+          done
+          cd b && ctest -R 'str_format_convert_test|stripping_test|raw_logging_test|absl_symbolize_test' | tail -8
