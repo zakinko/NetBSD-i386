@@ -59,7 +59,8 @@ jobs:
             T="absl_random_internal_iostream_state_saver_test absl_random_log_uniform_int_distribution_test"
             cmake -S absl -B b -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_STANDARD=17 -DABSL_BUILD_TESTING=ON -DABSL_LOCAL_GOOGLETEST_DIR="$PWD/gtest" > c.log 2>&1 || { tail -30 c.log; df -h; exit 1; }
             for v in orig fix; do
-              cmake -B b -DCMAKE_EXE_LINKER_FLAGS="-rdynamic $PWD/$W/$v.gnu++17.o" > c.log 2>&1 || tail -30 c.log
+              cmake -S absl -B b -DCMAKE_EXE_LINKER_FLAGS="-rdynamic $PWD/$W/$v.gnu++17.o" > c.log 2>&1 || { tail -30 c.log; exit 1; }
               ninja -C b $T > n.log 2>&1 || tail -20 n.log
+              grep -c "wctype/$v" b/build.ninja
               for t in $T; do echo "== $v $t"; b/bin/$t 2>&1 | grep -aE 'FAILED|PASSED' | head -8; done
             done
