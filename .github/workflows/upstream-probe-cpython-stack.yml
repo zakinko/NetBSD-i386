@@ -1,0 +1,45 @@
+# pkgsrc の python315 の patch-Python_ceval.c を、前と今の二つで建てて、
+# 深い再帰で落ちるかを NetBSD の上で比べる。手で押したときだけ走る。
+name: upstream-probe-cpython-stack
+on:
+  workflow_dispatch:
+    inputs:
+      release:
+        description: NetBSD のリリース
+        type: string
+        default: '11.0'
+concurrency:
+  group: upstream-probe-cpython-stack-${{ inputs.release }}
+  cancel-in-progress: true
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - name: source とパッチ
+        run: |
+          set -e
+          curl -fsSLO https://www.python.org/ftp/python/3.15.3/Python-3.15.3.tar.xz
+          get() {
+            git init -q "$1"
+            git -C "$1" fetch -q --depth 1 --filter=blob:none https://github.com/NetBSD/pkgsrc.git "$2"
+            git -C "$1" checkout -q FETCH_HEAD -- lang/python315
+          }
+          # 前は 2026-12-15、今は 2026-12-26 の commit
+          get new a49423f5def38130fa5a0298841fb8b7d2bd355b
+          get old e5c978e41beb1bc82d42663ded389c91d1a37e53
+          grep SHA512 new/lang/python315/distinfo | grep tar.xz
+          sha512sum Python-3.15.3.tar.xz
+          want=$(sed -n 's/^SHA512 (Python-3.15.3.tar.xz) = //p' new/lang/python315/distinfo)
+          echo "$want  Python-3.15.3.tar.xz" | sha512sum -c -
+          for t in new old; do cp -R $t/lang/python315/patches patches-$t; rm -rf $t; done
+          grep -n 'NetBSD_' patches-*/patch-Python_ceval.c
+      - uses: vmactions/netbsd-vm@v1
+        with:
+          release: ${{ inputs.release }}
+          envs: 'GITHUB_WORKSPACE'
+          prepare: /usr/sbin/pkg_add xz libffi pkgconf || true
+          run: sh "$GITHUB_WORKSPACE/ci/upstream-probe/cpython-stack.sh"
