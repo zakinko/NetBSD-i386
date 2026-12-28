@@ -17,9 +17,9 @@ echo "build rc=$?"
 grep -A12 '^FAILED' build.log | head -80
 cd b
 # FreeBSD の libc が巨大な長さを返して memory を使い切るので、これだけ別に
-ctest -j 4 --timeout 600 -E '^absl_str_format_convert_test$' > ../t1.log 2>&1
+ctest -j 4 --timeout 600 -E '^absl_str_format_convert_test' > ../t1.log 2>&1
 (ulimit -v 4194304 2>/dev/null; \
-    ctest --timeout 900 -R '^absl_str_format_convert_test$') > ../t2.log 2>&1
+    ctest --timeout 900 -R '^absl_str_format_convert_test') > ../t2.log 2>&1
 for t in ../t1.log ../t2.log; do
 	sed -n '/tests passed/,$p' $t
 done

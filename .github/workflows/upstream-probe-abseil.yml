@@ -80,7 +80,7 @@ jobs:
           for c in $(git -C absl rev-list --reverse "${{ inputs.base }}..${{ inputs.head }}"); do
             git -C absl checkout -q $c
             cmake -S absl -B b -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_STANDARD=17 -DABSL_BUILD_TESTING=ON -DABSL_LOCAL_GOOGLETEST_DIR=$PWD/gtest > /dev/null
-            ninja -C b absl_str_format_convert_test absl_log_stripping_test absl_raw_logging_test absl_symbolize_test absl_time_zone_lookup_test > n.log 2>&1 || { tail -30 n.log; exit 1; }
+            ninja -C b absl_str_format_convert_test absl_log_stripping_test absl_raw_logging_test absl_symbolize_test time_zone > n.log 2>&1 || { tail -30 n.log; exit 1; }
             grep -c 'warning:' n.log || true
             git -C absl log -1 --oneline
           done
