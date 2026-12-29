@@ -21,17 +21,18 @@ build()
 		set -- "$1" $a
 		echo "copy lib$3 to $2"; cp -p /usr/lib/lib$3.* "$2"/
 	done
-	grep -nE 'warning|error' "$W/$1.log" | head -20 || true
-	so=$(find $D -name 'libstdc++.so.*.*' -type f | head -1)
+	grep -nE '(warning|error):' "$W/$1.log" | head -20 || true
+	so=$(find $D -name 'libstdc++.so.*.*' ! -name '*.map*' -type f | head -1)
 	mkdir -p /lib-$1; cp "$so" /lib-$1/libstdc++.so.9
-	ls -l "$so"; nm -D "$so" | awk '{print $(NF-1), $NF}' | sort > /lib-$1/syms
+	ls -l "$so"; file -L /lib-$1/libstdc++.so.9 | grep -q 'ELF.*shared object' || exit 1
+	nm -D "$so" | awk '{print $(NF-1), $NF}' | sort > /lib-$1/syms
 	wc -l /lib-$1/syms
 }
 run()
 {
 	echo "== $1"
 	for t in r t; do
-		LD_LIBRARY_PATH=/lib-$1 ldd /$t.bin | grep stdc
+		LD_LIBRARY_PATH=/lib-$1 ldd /$t.bin | grep "=> /lib-$1/libstdc" || exit 1
 		LD_LIBRARY_PATH=/lib-$1 /$t.bin || true
 	done
 }
