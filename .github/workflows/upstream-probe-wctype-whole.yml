@@ -19,7 +19,7 @@ jobs:
           mkdir x
           tar -xzf gnusrc.tgz -C x --exclude=CVS usr/src/external/gpl3/gcc
           tar -xzf sharesrc.tgz -C x --exclude=CVS usr/src/share/mk
-          tar -xzf syssrc.tgz -C x --exclude=CVS usr/src/sys/sys usr/src/sys/conf
+          tar -xzf syssrc.tgz -C x --exclude=CVS
           tar -xzf src.tgz -C x --exclude=CVS --exclude='usr/src/external' usr/src
           rm -rf x/usr/src/external/gpl3/gcc/dist/gcc/testsuite x/usr/src/tests x/usr/src/external/gpl3/gcc/dist/libstdc++-v3/testsuite
           tar -cf src.tar -C x usr; rm -rf x *.tgz; ls -l src.tar

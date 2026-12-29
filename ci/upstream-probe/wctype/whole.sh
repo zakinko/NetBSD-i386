@@ -4,7 +4,7 @@ set -e
 W=$1
 cat /etc/release | head -1; c++ --version | head -1
 D=/usr/src/external/gpl3/gcc/lib/libstdc++-v3
-M="make -j4 USETOOLS=no MKUPDATE=no MKMAN=no MKINFO=no MKDOC=no MKHTML=no MKDEBUG=no MKCOMPAT=no MKLINT=no"
+M="make -j4 USETOOLS=never MKUPDATE=no MKMAN=no MKINFO=no MKDOC=no MKHTML=no MKDEBUG=no MKCOMPAT=no MKLINT=no"
 build()
 {
 	cd $D
