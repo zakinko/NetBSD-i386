@@ -1,0 +1,35 @@
+# NetBSD の libstdc++ を丸ごと建てて、ctype<wchar_t> の直しの前後を比べる。dispatch だけ。
+name: upstream-probe-wctype-whole
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  whole:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          for s in src gnusrc sharesrc syssrc; do
+            curl -fsSL -o $s.tgz https://cdn.netbsd.org/pub/NetBSD/NetBSD-11.1/source/sets/$s.tgz &
+          done
+          wait
+          # 要る所だけにして、VM へ運ぶ量を減らす
+          mkdir x
+          tar -xzf gnusrc.tgz -C x usr/src/external/gpl3/gcc
+          tar -xzf sharesrc.tgz -C x usr/src/share/mk
+          tar -xzf syssrc.tgz -C x usr/src/sys/sys usr/src/sys/conf
+          tar -xzf src.tgz -C x --exclude='usr/src/external' usr/src
+          rm -rf x/usr/src/external/gpl3/gcc/dist/gcc/testsuite x/usr/src/tests x/usr/src/external/gpl3/gcc/dist/libstdc++-v3/testsuite
+          tar -cf src.tar -C x usr; rm -rf x *.tgz; ls -l src.tar
+      - uses: vmactions/netbsd-vm@v1
+        with:
+          release: '11.1'
+          mem: 8192
+          cpu: 4
+          envs: 'GITHUB_WORKSPACE'
+          run: |
+            cd "$GITHUB_WORKSPACE"
+            df -h / ; tar -xf src.tar -C / && rm src.tar
+            sh ci/upstream-probe/wctype/whole.sh "$PWD/ci/upstream-probe/wctype"
