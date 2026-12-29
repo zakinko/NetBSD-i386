@@ -8,7 +8,19 @@ M="make -j4 USETOOLS=never MKUPDATE=no MKMAN=no MKINFO=no MKDOC=no MKHTML=no MKD
 build()
 {
 	cd $D
-	$M dependall > "$W/$1.log" 2>&1 || { tail -40 "$W/$1.log"; exit 1; }
+	n=0
+	until $M dependall > "$W/$1.log" 2>&1; do
+		# 木の中の他の library は、入っている物を写して代える
+		a=$(sed -n "s/.*don't know how to make \(\/usr\/src\/[^ ]*\)\/lib\([a-z_]*\)\.a\..*/\1 \2/p" "$W/$1.log" | head -1)
+		n=$((n + 1))
+		if [ -z "$a" ] || [ $n -gt 6 ]; then
+			grep -nE 'error|\*\*\*|know how' "$W/$1.log" | cut -c1-300 | head -30
+			tail -15 "$W/$1.log" | cut -c1-300
+			exit 1
+		fi
+		set -- "$1" $a
+		echo "copy lib$3 to $2"; cp -p /usr/lib/lib$3.* "$2"/
+	done
 	grep -nE 'warning|error' "$W/$1.log" | head -20 || true
 	so=$(find $D -name 'libstdc++.so.*.*' -type f | head -1)
 	mkdir -p /lib-$1; cp "$so" /lib-$1/libstdc++.so.9
